@@ -11,4 +11,6 @@ run: EventPro
 	./EventPro
 
 clean:
-	rm -f EventPro EventPro.exe eventpro_users.txt eventpro_events.txt
+	rm -f EventPro EventPro.exe eventpro_users.txt eventpro_events.txt \
+		eventpro_orders.txt eventpro_checkins.txt eventpro_notifications.txt \
+		eventpro_sales_report.txt eventpro_tickets_*.txt

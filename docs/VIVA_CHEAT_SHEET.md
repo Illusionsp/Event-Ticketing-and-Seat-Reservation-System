@@ -32,4 +32,11 @@ For every feature: what it does in one sentence, the data structure behind it, i
 | 25 | Seat hold + payment | Seats are held (booked) first, then released if payment is cancelled or takes over 120 s. | BST + std::chrono | O(log n) per seat | Expired or cancelled payment frees seats, no revenue recorded |
 | 26 | E-ticket codes | Code = event, seat + 4 hex characters from a hash of user, event and seat. | Hash function | O(length) | Same ticket always gives the same code |
 | 27 | My Waitlists | Shows your place and lets you leave the FIFO queue or rebuild the VIP heap without you. | Queue + heap | O(n) | Leaving keeps everyone else's order and priority |
+| 28 | Order history | Stores purchases, refunds and waitlist assignments with booking IDs and ticket codes. | Dynamic array (`vector`) | O(n) to display | Refunds are negative amounts; net paid is summed |
+| 29 | Enhanced event search | Filters by keyword, category, date, price and availability, then optionally sorts. | Linear scan + merge sort | O(n) or O(n log n) | Reversed dates and min/max prices are swapped |
+| 30 | Ticket check-in | Admin verifies a code and marks it used; a hash map blocks duplicate check-ins. | Hash map + BST | O(1) + O(log n) | Refund removes the old check-in so a reissued ticket is valid |
+| 31 | Notifications | Unread messages appear on login; a full inbox shows new and read alerts. | Dynamic array (`vector`) | O(n) | Login marks unread messages read and saves them |
+| 32 | Ticket export | Writes the logged-in user's tickets, ticket codes and USED status to a text file. | File stream + BST traversal | O(E · n) | Zero tickets still creates a valid file |
+| 33 | Sales/order report | Admin filters all order records and exports totals, refunds and net sales. | Dynamic array (`vector`) | O(n) | No matches prints a message instead of crashing |
+| 34 | Change password | Verifies the old password, then stores a new salted hash for the user. | Hash table + hash function | O(1) average | Invalid or mismatched new password is rejected |
 

@@ -17,6 +17,7 @@ You need a C++17 compiler (g++ 7 or newer; tested with g++).
 | Linux / macOS | `./build.sh` or `make run` |
 | Windows (MinGW g++) | double-click `build.bat` |
 | Any system | `g++ -std=c++17 -Wall -Wextra -o EventPro src/main.cpp` then run `./EventPro` (`EventPro.exe` on Windows) |
+| Automated check (Linux/macOS) | `./tests/run_smoke_test.sh` — builds in a temp folder and runs 10 flow checks |
 
 **Demo accounts**
 
@@ -47,11 +48,11 @@ Locked options show what you need (`[login]`, `[admin]`).
   | User:  guest (not logged in)                         Events: 2 |
   | Menu:  Main                                                    |
   +----------------------------------------------------------------+
-  | [1] Account             Login, register, logout                |
+  | [1] Account             Login, register, change password       |
   | [2] Browse events       Search, sort, see the seats            |
-  | [3] My bookings         Book, cancel, my tickets       [login] |
+  | [3] My bookings         Book, tickets, orders, alerts  [login] |
   | [4] Venue navigation    Find your way inside the venue         |
-  | [5] Admin panel         Events, revenue, top sellers   [admin] |
+  | [5] Admin panel         Events, check-in, sales        [admin] |
   | [6] Tools               Benchmark, hash view, save/load        |
   +----------------------------------------------------------------+
   | [0] Exit                                                       |
@@ -61,11 +62,11 @@ Locked options show what you need (`[login]`, `[admin]`).
 
 ```
 Main
- 1. Account           -> Login | Register | Logout
+ 1. Account           -> Login | Register | Change password | Logout
  2. Browse events     -> List all | Search/filter | By category | By date range | Sort events | Seat grid | Seat tree
- 3. My bookings       -> Book a seat | Book multiple | Cancel a ticket | Undo last cancel | My tickets | Order history | My waitlists
+ 3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Export tickets | Notifications | My waitlists
  4. Venue navigation  (runs directly)
- 5. Admin panel       -> Add event | Cancel event | Ticket check-in | Revenue report | Top-selling events
+ 5. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling events
  6. Tools             -> Sorting benchmark | Hash table viewer | Save data | Load data | Reset sample data
  0. Exit
 ```
@@ -77,7 +78,7 @@ Main
 ### Like a real ticketing app
 | Feature | What it does |
 |---------|--------------|
-| Accounts | Register, log in and out. Passwords are stored as a salted hash, never as plain text |
+| Accounts | Register, log in/out and change password. Passwords are stored as a salted hash, never as plain text |
 | Seat price tiers | The first 20% of seats are **Front** seats at 1.5 x the base price (Rock Concert: seats 1-2 = 750 ETB, others 500 ETB) |
 | Seat hold and payment | A chosen seat is held while you pay with Telebirr, CBE Birr or Bank card (**simulated**, no real money). Cancel or take over 120 seconds and the seat is released |
 | E-ticket | Every paid seat gets a ticket with a code such as `EP-1-1-BFE5` |
@@ -87,9 +88,11 @@ Main
 | Undo last cancel | Restores your most recent cancellation if the seat is still free |
 | Waitlists | Sold-out events have a first-come-first-served waitlist and a VIP priority queue; you can see your place and leave |
 | My tickets | Your seats in every event, tier, ticket codes, `USED` status and the total you paid |
-| Order history | Purchases, refunds and waitlist assignments with ticket codes, timestamps and net paid |
+| Export tickets | Save your current e-tickets to `eventpro_tickets_<username>.txt` |
+| Order history | Purchases, refunds and waitlist assignments with booking IDs, ticket codes, timestamps and net paid |
+| Notifications | Unread alerts are shown on login; full inbox under My bookings |
 | Auto-save | Every change is saved automatically; the program resumes where you stopped |
-| Admin tools | Add events, cancel an event with refunds for everyone, check in tickets, revenue report, top-selling ranking |
+| Admin tools | Add/cancel events, check in tickets, filter/export sales orders, revenue report, top-selling ranking |
 | Venue navigation | Shows the route with the fewest stops (BFS) and the shortest route in metres (Dijkstra) |
 
 ### For learning (making the data structures visible)
@@ -98,6 +101,7 @@ Main
 | Seat tree | The seat BST drawn sideways with pre-, in- and post-order lists and its height |
 | Hash table viewer | Every bucket and its linked-list chain; register a user named `abebe` to see a collision with `user1` |
 | Sort events | Your own stable merge sort on real events (by price, date, name or tickets sold) |
+| Enhanced search | Linear scan with keyword, category, date, price, availability filters and optional stable sort |
 | Sorting benchmark | Bubble, insertion, merge, quick and heap sort timed on the same data, plus linear vs binary search |
 
 ---
@@ -113,6 +117,7 @@ Main
 | Undo last cancel | Stack (LIFO) | `UndoStack.h` | 6 | O(1) |
 | User accounts | Hash table, string key (djb2) | `UserManager.h` | 14 | O(1) average |
 | Ticket check-in lookup | Hash map (`std::unordered_map`) | `EventManager.h` | 14 | O(1) average |
+| Orders and notifications | Dynamic arrays (`std::vector`) | `EventManager.h` | 2, 6 | O(1) append, O(n) scan |
 | Venue navigation | Graph: BFS and Dijkstra | `VenueGraph.h` | 10-11 | O(V+E), O((V+E) log V) |
 | Sorting and searching | 5 sorts, linear and binary search | `Sorting.h` | 3, 4, 12, 13 | O(n^2) to O(n log n) |
 | Top-selling events | Max-heap (`std::priority_queue`) | `EventManager.h` | 12 | O(log n) per pop |
@@ -140,13 +145,17 @@ Event Ticketing and Seat Reservation System/
 |   |-- UserManager.h            hash table of users
 |   |-- VenueGraph.h             graph, BFS, Dijkstra
 |   `-- Sorting.h                sorting and searching algorithms
-`-- docs/
-    |-- ARCHITECTURE.md          module map, ownership rules, how the modules work together, file format
-    |-- TEST_SCRIPT.md           20-step presentation script with expected results
-    `-- VIVA_CHEAT_SHEET.md      every feature: structure, complexity, edge case
+|-- docs/
+|   |-- ARCHITECTURE.md          module map, ownership rules, how the modules work together, file format
+|   |-- TEST_SCRIPT.md           presentation script with expected results
+|   `-- VIVA_CHEAT_SHEET.md      every feature: structure, complexity, edge case
+`-- tests/
+    `-- run_smoke_test.sh        10-check automated build + flow test (Linux/macOS)
 ```
 
-Two data files, `eventpro_users.txt` and `eventpro_events.txt`, are created in the folder you run the program from.
+Data files are created in the folder you run the program from: `eventpro_users.txt`,
+`eventpro_events.txt`, `eventpro_orders.txt`, `eventpro_checkins.txt` and
+`eventpro_notifications.txt`. Tickets/reports can also be exported to text files.
 
 ---
 

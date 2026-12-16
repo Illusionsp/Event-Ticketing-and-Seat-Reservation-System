@@ -40,5 +40,20 @@ Payment methods: 1 Telebirr, 2 CBE Birr, 3 Bank card, 0 cancel.
 | `2 > 4` | sort by price / date / name / sold | Your own **stable merge sort** on real event data. |
 | `3 > 5` | - | **My Tickets**: seats, tiers, ticket codes, total paid. |
 
+## Added feature checks
+
+| Path | Input | Expected result |
+|------|-------|-----------------|
+| `2 > 2` | keyword `Rock`, category blank, dates blank, prices blank, free seats `n`, sort `0` | One match; search prints the filter/sort summary |
+| `2 > 2` | keyword blank, category `Concert`, free seats `y`, sort `1` | Only events with free seats, sorted by price with stable merge sort |
+| `1 > 3` | current password, new password, confirm | Password changed; log in again with the new password |
+| `3 > 7` | - | Tickets saved to `eventpro_tickets_<username>.txt` |
+| `3 > 8` | `y` if unread | Inbox lists `[NEW]`/`[READ]` messages; unread alerts are marked read |
+| `5 > 4` | event `0`, user blank, action blank, dates blank, export `y` | All orders listed with booking IDs; `eventpro_sales_report.txt` created |
+| `5 > 4` | action `CANCEL`, user `user1` | Only refund records for `user1`; totals show refund amount |
+| `5 > 3` | a valid ticket code | Ticket verified and marked `USED`; repeating shows "Already checked in" |
+
+> Changing the password of a demo account changes it for later steps in the same saved session. Use `Tools > Reset sample data` to restore the original demo passwords.
+
 Ending input with Ctrl+D / Ctrl+Z at any prompt exits cleanly.
 

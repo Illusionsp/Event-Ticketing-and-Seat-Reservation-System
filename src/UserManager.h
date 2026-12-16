@@ -69,6 +69,10 @@ public:
         return hashPassword(text, "EventPro");
     }
 
+    static std::string passwordHashFor(const std::string& username, const std::string& password) {
+        return hashPassword(username, password);
+    }
+
     static bool isValidUsername(const std::string& username) {
         if (username.size() < 3 || username.size() > 20) return false;
         for (char letter : username) {

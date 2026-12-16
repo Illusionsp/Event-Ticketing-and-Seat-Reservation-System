@@ -73,7 +73,7 @@ records) + revenue (reset), all in one action.
 
 ## Save file format
 
-Both files are plain text with fields separated by `|`, written next to the program after every change.
+The data files are plain text with fields separated by `|`, written next to the program after every change.
 
 ```
 eventpro_users.txt           eventpro_events.txt
@@ -81,6 +81,13 @@ eventpro_users.txt           eventpro_events.txt
 username|hash|isVIP|tickets  SEAT|seatNumber|username     (belongs to the EVENT above it)
                              WAIT|username                 (FIFO order)
                              VIP|username|priority         (service order)
+
+eventpro_orders.txt          eventpro_checkins.txt        eventpro_notifications.txt
+#v2                          #v1                          #v1
+time|user|action|eventId|    ticketCode|time|staff         time|user|message|unread
+    eventName|seat|tier|                                  (1 = unread, 0 = read)
+    amount|ticketCode|bookingId
 ```
 
-If a file is missing, damaged or in an old format, the program ignores it and keeps the sample data.
+Older `#v1` order files (without `bookingId`) and missing optional files are still accepted. If a required
+file is missing, damaged or in an old format, the program ignores it and keeps the sample data.

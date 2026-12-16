@@ -39,12 +39,20 @@ struct OrderRecord {
     std::string tier;
     double amount = 0.0;
     std::string ticketCode;
+    std::string bookingId;
 };
 
 struct CheckInRecord {
     std::string ticketCode;
     std::string time;
     std::string staffUser;
+};
+
+struct NotificationRecord {
+    std::string time;
+    std::string user;
+    std::string message;
+    bool unread = true;
 };
 
 class EventManager {
@@ -57,12 +65,15 @@ private:
     std::vector<OrderRecord> orders;
     std::vector<CheckInRecord> checkIns;
     std::unordered_map<std::string, CheckInRecord> checkInIndex;
+    std::vector<NotificationRecord> notifications;
     std::string currentUser;
 
     static constexpr const char* USERS_FILE = "eventpro_users.txt";
     static constexpr const char* EVENTS_FILE = "eventpro_events.txt";
     static constexpr const char* ORDERS_FILE = "eventpro_orders.txt";
     static constexpr const char* CHECKINS_FILE = "eventpro_checkins.txt";
+    static constexpr const char* NOTIFICATIONS_FILE = "eventpro_notifications.txt";
+    static constexpr const char* SALES_REPORT_FILE = "eventpro_sales_report.txt";
     static const int MAX_SEATS = 200;
     static const int HOLD_SECONDS = 120;
     bool loadedAtStart = false;
@@ -112,6 +123,21 @@ private:
         char buffer[20];
         std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &tmValue);
         return std::string(buffer);
+    }
+
+    static std::string compactTime() {
+        std::string result;
+        for (char letter : nowTime()) {
+            if (letter != '-' && letter != ':' && letter != ' ') result += letter;
+        }
+        return result;
+    }
+
+    std::string nextBookingId() const {
+        std::ostringstream output;
+        output << "ORD-" << compactTime() << '-' << std::setw(4) << std::setfill('0')
+               << (static_cast<int>(orders.size()) + 1);
+        return output.str();
     }
 
     static bool containsIgnoreCase(const std::string& text, const std::string& needle) {
@@ -427,6 +453,67 @@ private:
         checkInIndex.clear();
     }
 
+    int unreadNotificationCount(const std::string& username) const {
+        int count = 0;
+        for (const NotificationRecord& record : notifications) {
+            if (record.user == username && record.unread) count++;
+        }
+        return count;
+    }
+
+    void addNotification(const std::string& username, const std::string& message) {
+        if (username.empty()) return;
+        notifications.push_back(NotificationRecord{nowTime(), username, message, true});
+    }
+
+    int showUnreadNotifications(const std::string& username) {
+        std::vector<size_t> unread;
+        for (size_t index = 0; index < notifications.size(); index++) {
+            if (notifications[index].user == username && notifications[index].unread) unread.push_back(index);
+        }
+        if (unread.empty()) return 0;
+        std::cout << bold("\n  " + std::to_string(unread.size()) + " unread notification(s):\n");
+        for (size_t i = unread.size(); i > 0; --i) {
+            const NotificationRecord& record = notifications[unread[i - 1]];
+            std::cout << "    [" << record.time << "] " << record.message << "\n";
+        }
+        for (size_t index : unread) notifications[index].unread = false;
+        return static_cast<int>(unread.size());
+    }
+
+    void markAllNotificationsRead(const std::string& username) {
+        for (NotificationRecord& record : notifications) {
+            if (record.user == username) record.unread = false;
+        }
+    }
+
+    void notificationsFlow() {
+        if (!requireLogin()) return;
+        std::vector<size_t> mine;
+        for (size_t index = 0; index < notifications.size(); index++) {
+            if (notifications[index].user == currentUser) mine.push_back(index);
+        }
+        if (mine.empty()) {
+            std::cout << yellow("  You have no notifications yet.\n");
+            return;
+        }
+        int unread = unreadNotificationCount(currentUser);
+        std::cout << bold("  Notifications for " + currentUser + " (" + std::to_string(unread) +
+                          " unread):\n");
+        printLine();
+        for (size_t i = mine.size(); i > 0; --i) {
+            const NotificationRecord& record = notifications[mine[i - 1]];
+            std::string marker = record.unread ? yellow("[NEW] ") : "[READ] ";
+            std::cout << "  " << marker << padRight(record.time, 18) << record.message << "\n";
+        }
+        printLine();
+        if (unread > 0 && getYesNo("  Mark all as read? (y/n): ")) {
+            markAllNotificationsRead(currentUser);
+            autoSave();
+            std::cout << green("  All notifications marked as read.\n");
+        }
+    }
+
     void recordSale(Event* event, const std::string& username, int seatCount, double amount) {
         event->ticketsSold += seatCount;
         event->revenue += amount;
@@ -452,6 +539,7 @@ private:
         record.tier = (event != nullptr) ? tierName(event, seatNumber) : "-";
         record.amount = amount;
         record.ticketCode = (event != nullptr) ? ticketRef(event, seatNumber, username) : "-";
+        record.bookingId = nextBookingId();
         orders.push_back(record);
     }
 
@@ -460,6 +548,7 @@ private:
         saveEvents();
         saveOrders();
         saveCheckIns();
+        saveNotifications();
     }
 
     void promoteNextWaiting(Event* event, int seatNumber) {
@@ -471,6 +560,9 @@ private:
         double price = seatPrice(event, seatNumber);
         recordSale(event, nextUser, 1, price);
         addOrder("WAITLIST_ASSIGN", event, seatNumber, nextUser, price);
+        addNotification(nextUser, "Seat " + std::to_string(seatNumber) + " for '" + event->name +
+                                  "' was assigned to you from the waitlist. Ticket " +
+                                  ticketRef(event, seatNumber, nextUser) + ".");
         std::cout << cyan("  Seat " + std::to_string(seatNumber) + " was automatically given to '" +
                           nextUser + "' from the waitlist (" + formatMoney(price) +
                           " charged to their saved payment method).\n");
@@ -487,6 +579,7 @@ private:
             }
             std::cout << green("  Added to the VIP priority queue (priority " + std::to_string(user->ticketsBought) +
                                "). VIPs are served before the regular waitlist.\n");
+            addNotification(currentUser, "You joined the VIP queue for '" + event->name + "'.");
             autoSave();
             return;
         }
@@ -496,6 +589,8 @@ private:
         }
         std::cout << green("  Added to the waitlist at position " +
                            std::to_string(event->waitlist->positionOf(currentUser)) + ".\n");
+        addNotification(currentUser, "You joined the waitlist for '" + event->name + "' at position " +
+                                     std::to_string(event->waitlist->positionOf(currentUser)) + ".");
         autoSave();
     }
 
@@ -512,6 +607,7 @@ private:
         std::string roles = isAdmin() ? " [ADMIN]" : "";
         if (user->isVIP) roles += " [VIP]";
         std::cout << green("  Welcome, " + currentUser + roles + "!\n");
+        if (showUnreadNotifications(currentUser) > 0) autoSave();
     }
 
     void registerFlow() {
@@ -533,6 +629,7 @@ private:
         userManager.registerUser(username, password, wantsVip);
         currentUser = username;
         std::cout << green("  Account created. You are now logged in as '" + username + "'.\n");
+        addNotification(username, "Welcome to EventPro! Your account was created.");
         autoSave();
     }
 
@@ -576,6 +673,7 @@ private:
 
     void searchEventsFlow() {
         std::string keyword = getLine("  Keyword (name/venue/category, blank = any): ");
+        std::string category = getLine("  Category (blank = any): ");
         std::string fromDate = getLine("  From date YYYY-MM-DD (blank = any): ");
         if (!fromDate.empty() && !isValidDate(fromDate)) {
             std::cout << red("  Invalid from-date. Use YYYY-MM-DD.\n");
@@ -606,6 +704,9 @@ private:
             std::swap(minPrice, maxPrice);
             std::cout << yellow("  Min/max prices were swapped.\n");
         }
+        bool availableOnly = getYesNo("  Only events with free seats? (y/n): ");
+        std::cout << "  Sort results: 0 = none, 1 = price, 2 = date, 3 = name\n";
+        int sortChoice = getInt("  Sort by (0-3): ", 0, 3);
 
         std::vector<Event*> matches;
         for (Event* event : eventTable.getAllEvents()) {
@@ -615,11 +716,18 @@ private:
                      containsIgnoreCase(event->venue, keyword) ||
                      containsIgnoreCase(event->category, keyword);
             }
+            if (ok && !category.empty() && !containsIgnoreCase(event->category, category)) ok = false;
             if (ok && !fromDate.empty() && event->date < fromDate) ok = false;
             if (ok && !toDate.empty() && event->date > toDate) ok = false;
             if (ok && minPrice >= 0 && event->price < minPrice) ok = false;
             if (ok && maxPrice >= 0 && event->price > maxPrice) ok = false;
+            if (ok && availableOnly && event->seats->countAvailable() == 0) ok = false;
             if (ok) matches.push_back(event);
+        }
+        if (sortChoice > 0) {
+            const EventSortKey keys[3] = {EventSortKey::Price, EventSortKey::Date, EventSortKey::Name};
+            Sorting::mergeSortEvents(matches, keys[sortChoice - 1]);
+            std::cout << cyan("  Sorted with stable merge sort.\n");
         }
 
         std::cout << cyan("  " + std::to_string(matches.size()) + " event(s) matched (linear search over events).\n");
@@ -720,6 +828,9 @@ private:
             addOrder("PURCHASE", event, seatNumber, currentUser, seatPrice(event, seatNumber));
             printETicket(event, seatNumber);
         }
+        addNotification(currentUser, "Purchase confirmed for '" + event->name + "', seats " +
+                                     joinNumbers(sortedSeats) + ", total " +
+                                     formatMoney(totalPrice(event, sortedSeats)) + ".");
         autoSave();
     }
 
@@ -745,6 +856,8 @@ private:
         recordRefund(event, currentUser, 1, refund);
         removeCheckIn(ticketCode);
         addOrder("CANCEL", event, seatNumber, currentUser, -refund);
+        addNotification(currentUser, "Cancelled seat " + std::to_string(seatNumber) + " for '" +
+                                     event->name + "'. Refund " + formatMoney(refund) + " issued.");
         undoStack.push(CancelRecord{event->id, seatNumber, currentUser, refund});
         std::cout << green("  Cancelled seat " + std::to_string(seatNumber) + ". Refund: " +
                            formatMoney(refund) + " to your original payment method.\n");
@@ -791,6 +904,8 @@ private:
         double amount = seatPrice(event, lastCancel.seatNumber);
         recordSale(event, lastCancel.username, 1, amount);
         addOrder("PURCHASE", event, lastCancel.seatNumber, lastCancel.username, amount);
+        addNotification(lastCancel.username, "Undo successful: seat " + std::to_string(lastCancel.seatNumber) +
+                                             " for '" + event->name + "' is yours again.");
         autoSave();
         std::cout << green("  Undo successful: seat " + std::to_string(lastCancel.seatNumber) + " of " +
                            event->name + " is back with '" + lastCancel.username + "'.\n");
@@ -902,6 +1017,7 @@ private:
         }
         if (!getYesNo("  Mark this ticket as used / checked in? (y/n): ")) return;
         addCheckIn(code);
+        addNotification(holder, "Your ticket " + code + " for '" + event->name + "' was checked in.");
         autoSave();
         std::cout << green("  Checked in successfully. Ticket marked as USED.\n");
     }
@@ -914,6 +1030,9 @@ private:
             recordRefund(event, seatAndOwner.second, 1, seatRefund);
             removeCheckIn(ticketRef(event, seatAndOwner.first, seatAndOwner.second));
             addOrder("CANCEL", event, seatAndOwner.first, seatAndOwner.second, -seatRefund);
+            addNotification(seatAndOwner.second, "Event '" + event->name + "' was cancelled. Seat " +
+                                                 std::to_string(seatAndOwner.first) + " refunded " +
+                                                 formatMoney(seatRefund) + ".");
             refundTotal += seatRefund;
         }
         event->seats->releaseAll();
@@ -960,6 +1079,91 @@ private:
         printLine();
         std::cout << "  " << bold(padRight("TOTAL", 27) + padRight(std::to_string(ticketTotal), 24) +
                                   formatMoney(grandTotal)) << "\n";
+    }
+
+    void salesReportFlow() {
+        if (!requireAdmin()) return;
+        int eventFilter = getInt("  Event ID (0 = all): ", 0, 1000000);
+        std::string userFilter = getLine("  Username (blank = all): ");
+        std::string actionFilter = toUpper(getLine("  Action PURCHASE/CANCEL/WAITLIST_ASSIGN (blank = all): "));
+        if (actionFilter == "REFUND") actionFilter = "CANCEL";
+        if (actionFilter == "ASSIGN") actionFilter = "WAITLIST_ASSIGN";
+        std::string fromDate = getLine("  From date YYYY-MM-DD (blank = any): ");
+        if (!fromDate.empty() && !isValidDate(fromDate)) {
+            std::cout << red("  Invalid from-date. Use YYYY-MM-DD.\n");
+            return;
+        }
+        std::string toDate = getLine("  To date   YYYY-MM-DD (blank = any): ");
+        if (!toDate.empty() && !isValidDate(toDate)) {
+            std::cout << red("  Invalid to-date. Use YYYY-MM-DD.\n");
+            return;
+        }
+        if (!fromDate.empty() && !toDate.empty() && fromDate > toDate) {
+            std::swap(fromDate, toDate);
+            std::cout << yellow("  Dates were swapped.\n");
+        }
+
+        std::vector<const OrderRecord*> selected;
+        for (const OrderRecord& record : orders) {
+            if (eventFilter != 0 && record.eventId != eventFilter) continue;
+            if (!userFilter.empty() && !containsIgnoreCase(record.user, userFilter)) continue;
+            if (!actionFilter.empty() && toUpper(record.action) != actionFilter) continue;
+            std::string day = record.time.substr(0, 10);
+            if (!fromDate.empty() && day < fromDate) continue;
+            if (!toDate.empty() && day > toDate) continue;
+            selected.push_back(&record);
+        }
+        if (selected.empty()) {
+            std::cout << yellow("  No orders matched those filters.\n");
+            return;
+        }
+
+        double sales = 0.0;
+        double refunds = 0.0;
+        double net = 0.0;
+        int checkedIn = 0;
+        std::cout << bold("\n  SALES / ORDER REPORT") << "\n";
+        printLine();
+        std::cout << "  " << bold(padRight("Time", 17) + padRight("Booking ID", 22) + padRight("User", 12) +
+                                  padRight("Action", 16) + padRight("Event", 18) + padRight("Seat", 8) +
+                                  padRight("Amount", 14) + "Ticket") << "\n";
+        printLine();
+        for (const OrderRecord* record : selected) {
+            std::cout << "  " << padRight(record->time, 17)
+                      << padRight(record->bookingId, 22)
+                      << padRight(record->user, 12)
+                      << padRight(record->action, 16)
+                      << padRight(record->eventName, 18)
+                      << padRight(std::to_string(record->seatNumber) + "(" + record->tier + ")", 8)
+                      << padRight(formatMoney(record->amount), 14)
+                      << record->ticketCode << "\n";
+            net += record->amount;
+            if (record->amount >= 0) sales += record->amount;
+            else refunds += -record->amount;
+            if (isTicketCheckedIn(record->ticketCode)) checkedIn++;
+        }
+        printLine();
+        std::cout << bold("  " + std::to_string(selected.size()) + " order(s), sales " + formatMoney(sales) +
+                          ", refunds " + formatMoney(refunds) + ", net " + formatMoney(net) +
+                          ", checked-in " + std::to_string(checkedIn)) << "\n";
+
+        if (getYesNo("  Export this report to " + std::string(SALES_REPORT_FILE) + "? (y/n): ")) {
+            std::ofstream file(SALES_REPORT_FILE);
+            if (!file) {
+                std::cout << red("  Could not write the report file.\n");
+                return;
+            }
+            file << "EVENTPRO SALES / ORDER REPORT\nGenerated: " << nowTime() << "\n\n";
+            for (const OrderRecord* record : selected) {
+                file << record->time << " | " << record->bookingId << " | " << record->user << " | "
+                     << record->action << " | " << record->eventName << " | seat "
+                     << record->seatNumber << " (" << record->tier << ") | "
+                     << formatMoney(record->amount) << " | " << record->ticketCode << "\n";
+            }
+            file << "\nSales: " << formatMoney(sales) << "\nRefunds: " << formatMoney(refunds)
+                 << "\nNet: " << formatMoney(net) << "\nChecked-in: " << checkedIn << "\n";
+            std::cout << green("  Report saved to " + std::string(SALES_REPORT_FILE) + ".\n");
+        }
     }
 
     void showTopSelling() const {
@@ -1143,6 +1347,35 @@ private:
         std::cout << bold("  " + std::to_string(ticketCount) + " ticket(s), total paid " + formatMoney(totalPaid)) << "\n";
     }
 
+    void exportTicketsFlow() const {
+        if (!requireLogin()) return;
+        std::string filename = "eventpro_tickets_" + currentUser + ".txt";
+        std::ofstream file(filename);
+        if (!file) {
+            std::cout << red("  Could not write " + filename + ".\n");
+            return;
+        }
+        file << "EVENTPRO E-TICKETS FOR " << currentUser << "\n";
+        file << "Exported: " << nowTime() << "\n\n";
+        int count = 0;
+        for (const Event* event : eventTable.getAllEvents()) {
+            for (int seatNumber : event->seats->getSeatsOwnedBy(currentUser)) {
+                std::string code = ticketRef(event, seatNumber, currentUser);
+                file << "Event    : " << event->name << "\n"
+                     << "Date     : " << event->date << "\n"
+                     << "Venue    : " << event->venue << "\n"
+                     << "Seat     : " << seatNumber << " (" << tierName(event, seatNumber) << ")\n"
+                     << "Price    : " << formatMoney(seatPrice(event, seatNumber)) << "\n"
+                     << "Holder   : " << currentUser << "\n"
+                     << "Code     : " << code << "\n"
+                     << "Status   : " << (isTicketCheckedIn(code) ? "USED" : "VALID") << "\n\n";
+                count++;
+            }
+        }
+        if (count == 0) file << "No tickets yet.\n";
+        std::cout << green("  Saved " + std::to_string(count) + " ticket(s) to " + filename + ".\n");
+    }
+
     void myWaitlistFlow() {
         if (!requireLogin()) return;
         std::vector<Event*> waiting;
@@ -1178,15 +1411,17 @@ private:
         }
         std::cout << bold("  Order / booking history for " + currentUser) << "\n";
         printLine();
-        std::cout << "  " << bold(padRight("Time", 18) + padRight("Action", 16) + padRight("Event", 22) +
-                                  padRight("Seat", 8) + padRight("Amount", 14) + "Ticket code") << "\n";
+        std::cout << "  " << bold(padRight("Time", 18) + padRight("Booking ID", 22) +
+                                  padRight("Action", 16) + padRight("Event", 20) +
+                                  padRight("Seat", 8) + padRight("Amount", 14) + "Ticket") << "\n";
         printLine();
         double net = 0.0;
         for (size_t i = mine.size(); i > 0; --i) {
             const OrderRecord& record = mine[i - 1];
             std::cout << "  " << padRight(record.time, 18)
+                      << padRight(record.bookingId, 22)
                       << padRight(record.action, 16)
-                      << padRight(record.eventName, 22)
+                      << padRight(record.eventName, 20)
                       << padRight(std::to_string(record.seatNumber) + "(" + record.tier + ")", 8)
                       << padRight(formatMoney(record.amount), 14)
                       << record.ticketCode << "\n";
@@ -1238,11 +1473,12 @@ private:
     bool saveOrders() const {
         std::ofstream file(ORDERS_FILE);
         if (!file) return false;
-        file << "#v1\n";
+        file << "#v2\n";
         for (const OrderRecord& record : orders) {
             file << record.time << '|' << record.user << '|' << record.action << '|' << record.eventId << '|'
                  << record.eventName << '|' << record.seatNumber << '|' << record.tier << '|'
-                 << std::fixed << std::setprecision(2) << record.amount << '|' << record.ticketCode << '\n';
+                 << std::fixed << std::setprecision(2) << record.amount << '|' << record.ticketCode << '|'
+                 << record.bookingId << '\n';
         }
         return static_cast<bool>(file);
     }
@@ -1257,15 +1493,27 @@ private:
         return static_cast<bool>(file);
     }
 
+    bool saveNotifications() const {
+        std::ofstream file(NOTIFICATIONS_FILE);
+        if (!file) return false;
+        file << "#v1\n";
+        for (const NotificationRecord& record : notifications) {
+            file << record.time << '|' << record.user << '|' << record.message << '|'
+                 << (record.unread ? 1 : 0) << '\n';
+        }
+        return static_cast<bool>(file);
+    }
+
     void saveAllData() const {
-        if (!saveUsers() || !saveEvents() || !saveOrders() || !saveCheckIns()) {
+        if (!saveUsers() || !saveEvents() || !saveOrders() || !saveCheckIns() || !saveNotifications()) {
             std::cout << red("  Could not write the data files.\n");
             return;
         }
         std::cout << green("  Saved " + std::to_string(userManager.size()) + " user(s), " +
                            std::to_string(eventTable.size()) + " event(s), " +
-                           std::to_string(orders.size()) + " order record(s), and " +
-                           std::to_string(checkIns.size()) + " check-in(s).\n");
+                           std::to_string(orders.size()) + " order record(s), " +
+                           std::to_string(checkIns.size()) + " check-in(s), and " +
+                           std::to_string(notifications.size()) + " notification(s).\n");
     }
 
     static bool readUsers(std::vector<User>& loadedUsers) {
@@ -1337,17 +1585,21 @@ private:
         std::ifstream file(ORDERS_FILE);
         if (!file) return true; // optional file for backward compatibility
         std::string line;
-        if (!std::getline(file, line) || trim(line) != "#v1") return false;
+        std::string version;
+        if (!std::getline(file, line)) return false;
+        version = trim(line);
+        if (version != "#v1" && version != "#v2") return false;
         while (std::getline(file, line)) {
             line = trim(line);
             if (line.empty()) continue;
             std::vector<std::string> parts = splitLine(line);
-            OrderRecord record;
             int eventId = 0;
             int seatNumber = 0;
             double amount = 0.0;
-            if (parts.size() != 9 || !parseInt(parts[3], eventId) || !parseInt(parts[5], seatNumber) ||
+            if (parts.size() != (version == "#v2" ? 10 : 9) ||
+                !parseInt(parts[3], eventId) || !parseInt(parts[5], seatNumber) ||
                 !parseDouble(parts[7], amount)) return false;
+            OrderRecord record;
             record.time = parts[0];
             record.user = parts[1];
             record.action = parts[2];
@@ -1357,6 +1609,7 @@ private:
             record.tier = parts[6];
             record.amount = amount;
             record.ticketCode = parts[8];
+            record.bookingId = (version == "#v2") ? parts[9] : "";
             loadedOrders.push_back(record);
         }
         return true;
@@ -1377,14 +1630,32 @@ private:
         return true;
     }
 
+    static bool readNotifications(std::vector<NotificationRecord>& loadedNotifications) {
+        std::ifstream file(NOTIFICATIONS_FILE);
+        if (!file) return true; // optional file for backward compatibility
+        std::string line;
+        if (!std::getline(file, line) || trim(line) != "#v1") return false;
+        while (std::getline(file, line)) {
+            line = trim(line);
+            if (line.empty()) continue;
+            std::vector<std::string> parts = splitLine(line);
+            int unread = 0;
+            if (parts.size() != 4 || !parseInt(parts[3], unread)) return false;
+            loadedNotifications.push_back(NotificationRecord{parts[0], parts[1], parts[2], unread == 1});
+        }
+        return true;
+    }
+
     void replaceAllData(const std::vector<User>& loadedUsers, const std::vector<Event*>& loadedEvents,
                         const std::vector<OrderRecord>& loadedOrders,
-                        const std::vector<CheckInRecord>& loadedCheckIns) {
+                        const std::vector<CheckInRecord>& loadedCheckIns,
+                        const std::vector<NotificationRecord>& loadedNotifications) {
         deleteAllEvents();
         userManager.clear();
         undoStack.clear();
         orders.clear();
         clearCheckIns();
+        notifications.clear();
         for (const User& user : loadedUsers) userManager.insertUser(user);
         for (Event* event : loadedEvents) {
             event->ticketsSold = event->seats->countBooked();
@@ -1397,6 +1668,7 @@ private:
         }
         orders = loadedOrders;
         checkIns = loadedCheckIns;
+        notifications = loadedNotifications;
         rebuildCheckInIndex();
         if (userManager.findUser(currentUser) == nullptr) currentUser = "";
     }
@@ -1406,12 +1678,13 @@ private:
         std::vector<Event*> loadedEvents;
         std::vector<OrderRecord> loadedOrders;
         std::vector<CheckInRecord> loadedCheckIns;
+        std::vector<NotificationRecord> loadedNotifications;
         if (!readUsers(loadedUsers) || !readEvents(loadedEvents) || !readOrders(loadedOrders) ||
-            !readCheckIns(loadedCheckIns)) {
+            !readCheckIns(loadedCheckIns) || !readNotifications(loadedNotifications)) {
             for (Event* event : loadedEvents) deleteEvent(event);
             return false;
         }
-        replaceAllData(loadedUsers, loadedEvents, loadedOrders, loadedCheckIns);
+        replaceAllData(loadedUsers, loadedEvents, loadedOrders, loadedCheckIns, loadedNotifications);
         return true;
     }
 
@@ -1422,6 +1695,7 @@ private:
         undoStack.clear();
         orders.clear();
         clearCheckIns();
+        notifications.clear();
         currentUser = "";
         initSampleData();
         autoSave();
@@ -1433,8 +1707,11 @@ private:
             std::cout << red("  Could not load: the files are missing or damaged. Save first (Main > Tools > Save Data).\n");
             return;
         }
-        std::cout << green("  Loaded " + std::to_string(userManager.size()) + " user(s) and " +
-                           std::to_string(eventTable.size()) + " event(s). Undo history was reset.\n");
+        std::cout << green("  Loaded " + std::to_string(userManager.size()) + " user(s), " +
+                           std::to_string(eventTable.size()) + " event(s), " +
+                           std::to_string(orders.size()) + " order(s), " +
+                           std::to_string(checkIns.size()) + " check-in(s), and " +
+                           std::to_string(notifications.size()) + " notification(s). Undo history was reset.\n");
     }
 
     struct MenuItem {
@@ -1526,14 +1803,41 @@ private:
         currentUser = "";
     }
 
+    void changePasswordFlow() {
+        if (!requireLogin()) return;
+        User* user = userManager.findUser(currentUser);
+        if (user == nullptr) return;
+        std::string current = getText("  Current password: ");
+        if (userManager.login(currentUser, current) == nullptr) {
+            std::cout << red("  Current password is incorrect.\n");
+            return;
+        }
+        std::string newPassword = getText("  New password (4-30 characters, no spaces): ");
+        if (!UserManager::isValidPassword(newPassword)) {
+            std::cout << red("  Invalid password. Use 4-30 characters with no spaces or '|'.\n");
+            return;
+        }
+        std::string confirm = getText("  Confirm new password: ");
+        if (newPassword != confirm) {
+            std::cout << red("  The passwords do not match.\n");
+            return;
+        }
+        user->password = UserManager::passwordHashFor(currentUser, newPassword);
+        addNotification(currentUser, "Your password was changed.");
+        autoSave();
+        std::cout << green("  Password changed. Use it the next time you log in.\n");
+    }
+
     void accountMenu() {
         while (true) {
             int choice = chooseOption("Main > Account",
                 {{"Login", "Sign in with your username"}, {"Register", "Create a new account"},
+                 {"Change password", "Update your password"},
                  {"Logout", "Sign out of this account"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) loginFlow();
             else if (choice == 2) registerFlow();
+            else if (choice == 3) changePasswordFlow();
             else logoutFlow();
             pause();
         }
@@ -1543,7 +1847,7 @@ private:
         while (true) {
             int choice = chooseOption("Main > Browse Events",
                 {{"List all events", "Every event and its free seats"},
-                 {"Search / filter", "Search by name, venue, date, price"},
+                 {"Search / filter", "Name, category, date, price, free seats, sort"},
                  {"By category", "Concerts, conferences, ..."},
                  {"By date range", "Events between two dates"},
                  {"Sort events", "Merge sort by price, date, name"},
@@ -1574,6 +1878,8 @@ private:
                  {"Undo last cancel", "Take back your last cancel"},
                  {"My tickets", "Your seats, codes, total paid"},
                  {"Order history", "Receipts: purchases/cancels/refunds"},
+                 {"Export tickets", "Save your tickets to a text file"},
+                 {"Notifications", "Read messages and alerts"},
                  {"My waitlists", "See or leave a waiting line"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) bookFlow();
@@ -1582,6 +1888,8 @@ private:
             else if (choice == 4) undoFlow();
             else if (choice == 5) myTicketsFlow();
             else if (choice == 6) orderHistoryFlow();
+            else if (choice == 7) exportTicketsFlow();
+            else if (choice == 8) notificationsFlow();
             else myWaitlistFlow();
             pause();
         }
@@ -1597,13 +1905,15 @@ private:
                 {{"Add event", "Create a new event"},
                  {"Cancel event", "Cancel it and refund everyone"},
                  {"Ticket check-in", "Verify a code and mark it used"},
+                 {"Sales/order report", "Filter orders and export a report"},
                  {"Revenue report", "Income per event and in total"},
                  {"Top-selling events", "Ranking by tickets sold"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) adminAddEvent();
             else if (choice == 2) cancelEventFlow();
             else if (choice == 3) checkInFlow();
-            else if (choice == 4) showRevenueReport();
+            else if (choice == 4) salesReportFlow();
+            else if (choice == 5) showRevenueReport();
             else showTopSelling();
             pause();
         }
@@ -1648,9 +1958,9 @@ private:
             int choice = chooseOption("Main",
                 {{"Account", "Login, register, logout", ""},
                  {"Browse events", "Search, sort, see the seats", ""},
-                 {"My bookings", "Book, cancel, my tickets", needLogin},
+                 {"My bookings", "Book, tickets, orders, alerts", needLogin},
                  {"Venue navigation", "Find your way inside the venue", ""},
-                 {"Admin panel", "Events, revenue, top sellers", needAdmin},
+                 {"Admin panel", "Events, check-in, sales reports", needAdmin},
                  {"Tools", "Benchmark, hash view, save/load", ""}}, "Exit", hint);
             if (choice == 0) return;
             handleMainChoice(choice);
