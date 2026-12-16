@@ -52,6 +52,8 @@ Payment methods: 1 Telebirr, 2 CBE Birr, 3 Bank card, 0 cancel.
 | `5 > 4` | event `0`, user blank, action blank, dates blank, export `y` | All orders listed with booking IDs; `eventpro_sales_report.txt` created |
 | `5 > 4` | action `CANCEL`, user `user1` | Only refund records for `user1`; totals show refund amount |
 | `5 > 3` | a valid ticket code | Ticket verified and marked `USED`; repeating shows "Already checked in" |
+| `5 > 7` | event `1`, four blank fields | "Price and seat count are locked" because seats are booked; "No changes made" |
+| `5 > 7` | event `2`, blank name/venue/category, date `2026-05-20`, price `1500`, seats `12`, `y` | "Event 2 updated"; saved event line shows the new date, price and seat count |
 
 > Changing the password of a demo account changes it for later steps in the same saved session. Use `Tools > Reset sample data` to restore the original demo passwords.
 

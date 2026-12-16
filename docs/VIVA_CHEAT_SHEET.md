@@ -39,4 +39,5 @@ For every feature: what it does in one sentence, the data structure behind it, i
 | 32 | Ticket export | Writes the logged-in user's tickets, ticket codes and USED status to a text file. | File stream + BST traversal | O(E · n) | Zero tickets still creates a valid file |
 | 33 | Sales/order report | Admin filters all order records and exports totals, refunds and net sales. | Dynamic array (`vector`) | O(n) | No matches prints a message instead of crashing |
 | 34 | Change password | Verifies the old password, then stores a new salted hash for the user. | Hash table + hash function | O(1) average | Invalid or mismatched new password is rejected |
+| 35 | Admin edit event | Admin changes event details; price/seat count are locked once tickets or waiters exist. | Hash lookup + optional BST rebuild | O(1) find, O(n) rebuild | Blank fields keep old values; booked users are notified |
 

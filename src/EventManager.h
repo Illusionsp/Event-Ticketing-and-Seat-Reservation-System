@@ -248,6 +248,50 @@ private:
         }
     }
 
+    std::string getOptionalText(const std::string& label, const std::string& currentValue) {
+        while (true) {
+            std::string text = getLine("  " + label + " (blank = keep '" + currentValue + "'): ");
+            if (text.empty()) return currentValue;
+            if (text.find('|') != std::string::npos) {
+                std::cout << red("  The '|' character is not allowed.\n");
+                continue;
+            }
+            return text;
+        }
+    }
+
+    std::string getOptionalDate(const std::string& label, const std::string& currentValue) {
+        while (true) {
+            std::string date = getLine("  " + label + " YYYY-MM-DD (blank = keep " + currentValue + "): ");
+            if (date.empty()) return currentValue;
+            if (isValidDate(date)) return date;
+            std::cout << red("  Use a real date in YYYY-MM-DD format.\n");
+        }
+    }
+
+    double getOptionalPrice(const std::string& label, double currentValue) {
+        while (true) {
+            std::string text = getLine("  " + label + " in ETB (blank = keep " +
+                                       formatMoney(currentValue) + "): ");
+            if (text.empty()) return currentValue;
+            double value = 0.0;
+            if (parseDouble(text, value) && value >= 1.0 && value <= 100000.0) return value;
+            std::cout << red("  Enter a price from 1 to 100000 ETB, or leave it blank.\n");
+        }
+    }
+
+    int getOptionalInt(const std::string& label, int currentValue, int minValue, int maxValue) {
+        while (true) {
+            std::string text = getLine("  " + label + " (blank = keep " +
+                                       std::to_string(currentValue) + "): ");
+            if (text.empty()) return currentValue;
+            int value = 0;
+            if (parseInt(text, value) && value >= minValue && value <= maxValue) return value;
+            std::cout << red("  Enter a whole number from " + std::to_string(minValue) + " to " +
+                             std::to_string(maxValue) + ", or leave it blank.\n");
+        }
+    }
+
     bool isLoggedIn() const { return !currentUser.empty(); }
 
     bool isAdmin() const { return currentUser == "admin"; }
@@ -990,6 +1034,99 @@ private:
         }
         std::cout << green("  Event '" + name + "' created with ID " + std::to_string(newId) + ".\n");
         autoSave();
+    }
+
+    void adminEditEvent() {
+        if (!requireAdmin()) return;
+        Event* event = selectEvent(false);
+        if (event == nullptr) return;
+
+        const std::string oldName = event->name;
+        const std::string oldVenue = event->venue;
+        const std::string oldCategory = event->category;
+        const std::string oldDate = event->date;
+        const double oldPrice = event->price;
+        const int oldSeatCount = event->totalSeats;
+        const int bookedCount = event->seats->countBooked();
+        const int waitingCount = event->waitlist->size() + event->vipQueue->size();
+        const bool priceAndSeatsLocked = bookedCount > 0 || waitingCount > 0;
+
+        std::cout << cyan("\n  Editing event " + std::to_string(event->id) + " - " + oldName + "\n");
+        if (priceAndSeatsLocked) {
+            std::cout << yellow("  " + std::to_string(bookedCount) + " booked seat(s), " +
+                                std::to_string(waitingCount) + " person(s) waiting.\n");
+            std::cout << yellow(std::string("  Price and seat count are locked while tickets or waiting lists exist, ") +
+                                "so ticket tiers and refunds stay correct.\n");
+        }
+
+        std::string newName = getOptionalText("Name", oldName);
+        std::string newVenue = getOptionalText("Venue", oldVenue);
+        std::string newCategory = getOptionalText("Category", oldCategory);
+        std::string newDate = getOptionalDate("Date", oldDate);
+        double newPrice = oldPrice;
+        int newSeatCount = oldSeatCount;
+        if (!priceAndSeatsLocked) {
+            newPrice = getOptionalPrice("Base price", oldPrice);
+            newSeatCount = getOptionalInt("Number of seats", oldSeatCount, 1, MAX_SEATS);
+        }
+
+        std::vector<std::string> changes;
+        if (newName != oldName) changes.push_back("name: '" + oldName + "' -> '" + newName + "'");
+        if (newVenue != oldVenue) changes.push_back("venue: '" + oldVenue + "' -> '" + newVenue + "'");
+        if (newCategory != oldCategory) {
+            changes.push_back("category: '" + oldCategory + "' -> '" + newCategory + "'");
+        }
+        if (newDate != oldDate) changes.push_back("date: " + oldDate + " -> " + newDate);
+        if (newPrice != oldPrice) {
+            changes.push_back("price: " + formatMoney(oldPrice) + " -> " + formatMoney(newPrice));
+        }
+        if (newSeatCount != oldSeatCount) {
+            changes.push_back("seats: " + std::to_string(oldSeatCount) + " -> " +
+                              std::to_string(newSeatCount));
+        }
+        if (changes.empty()) {
+            std::cout << yellow("  No changes made.\n");
+            return;
+        }
+
+        std::string changeSummary;
+        for (const std::string& change : changes) {
+            if (!changeSummary.empty()) changeSummary += "; ";
+            changeSummary += change;
+            std::cout << "    - " << change << "\n";
+        }
+        if (!getYesNo("  Save these changes? (y/n): ")) {
+            std::cout << yellow("  Edit cancelled. Nothing was changed.\n");
+            return;
+        }
+
+        std::vector<std::string> affectedUsers;
+        auto addAffectedUser = [&affectedUsers](const std::string& username) {
+            if (!username.empty() &&
+                std::find(affectedUsers.begin(), affectedUsers.end(), username) == affectedUsers.end()) {
+                affectedUsers.push_back(username);
+            }
+        };
+        for (const std::pair<int, std::string>& seat : event->seats->getBookedSeats()) {
+            addAffectedUser(seat.second);
+        }
+        for (const std::string& username : event->waitlist->toVector()) addAffectedUser(username);
+        for (const VIPRequest& request : event->vipQueue->toVector()) addAffectedUser(request.username);
+
+        event->name = newName;
+        event->venue = newVenue;
+        event->category = newCategory;
+        event->date = newDate;
+        event->price = newPrice;
+        if (newSeatCount != oldSeatCount) event->seats->buildSeats(newSeatCount);
+        event->totalSeats = newSeatCount;
+        for (const std::string& username : affectedUsers) {
+            addNotification(username, "Event '" + oldName + "' details changed: " + changeSummary + ".");
+        }
+        autoSave();
+        std::cout << green("  Event " + std::to_string(event->id) + " updated: " +
+                           std::to_string(changes.size()) + " field(s) changed. Notified " +
+                           std::to_string(affectedUsers.size()) + " user(s).\n");
     }
 
     void checkInFlow() {
@@ -1907,14 +2044,16 @@ private:
                  {"Ticket check-in", "Verify a code and mark it used"},
                  {"Sales/order report", "Filter orders and export a report"},
                  {"Revenue report", "Income per event and in total"},
-                 {"Top-selling events", "Ranking by tickets sold"}}, "Back to main menu");
+                 {"Top-selling events", "Ranking by tickets sold"},
+                 {"Edit event", "Change details safely (price/seats when empty)"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) adminAddEvent();
             else if (choice == 2) cancelEventFlow();
             else if (choice == 3) checkInFlow();
             else if (choice == 4) salesReportFlow();
             else if (choice == 5) showRevenueReport();
-            else showTopSelling();
+            else if (choice == 6) showTopSelling();
+            else adminEditEvent();
             pause();
         }
     }

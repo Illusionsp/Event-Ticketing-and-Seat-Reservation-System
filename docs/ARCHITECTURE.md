@@ -71,6 +71,13 @@ the screen. One controller (`EventManager.h`) connects them and talks to the use
 BST (refund every booked seat) + FIFO queue (clear) + VIP heap (clear) + undo stack (remove that event's
 records) + revenue (reset), all in one action.
 
+**Edit an event** (`Admin panel > Edit event`)
+1. The hash table finds the event by ID; blank fields keep their current values.
+2. Name, venue, category and date can change at any time; booked and waiting users are notified.
+3. Price and seat count are locked while seats are booked or people are waiting, because those values
+   define ticket tiers and refund amounts.
+4. When the event is empty, a new seat count rebuilds the balanced BST from scratch; the change is auto-saved.
+
 ## Save file format
 
 The data files are plain text with fields separated by `|`, written next to the program after every change.
