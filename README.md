@@ -62,10 +62,10 @@ Locked options show what you need (`[login]`, `[admin]`).
 ```
 Main
  1. Account           -> Login | Register | Logout
- 2. Browse events     -> List all | By category | By date range | Sort events | Seat grid | Seat tree
- 3. My bookings       -> Book a seat | Book multiple | Cancel a ticket | Undo last cancel | My tickets | My waitlists
+ 2. Browse events     -> List all | Search/filter | By category | By date range | Sort events | Seat grid | Seat tree
+ 3. My bookings       -> Book a seat | Book multiple | Cancel a ticket | Undo last cancel | My tickets | Order history | My waitlists
  4. Venue navigation  (runs directly)
- 5. Admin panel       -> Add event | Cancel event | Revenue report | Top-selling events
+ 5. Admin panel       -> Add event | Cancel event | Ticket check-in | Revenue report | Top-selling events
  6. Tools             -> Sorting benchmark | Hash table viewer | Save data | Load data | Reset sample data
  0. Exit
 ```
@@ -81,13 +81,15 @@ Main
 | Seat price tiers | The first 20% of seats are **Front** seats at 1.5 x the base price (Rock Concert: seats 1-2 = 750 ETB, others 500 ETB) |
 | Seat hold and payment | A chosen seat is held while you pay with Telebirr, CBE Birr or Bank card (**simulated**, no real money). Cancel or take over 120 seconds and the seat is released |
 | E-ticket | Every paid seat gets a ticket with a code such as `EP-1-1-BFE5` |
+| Ticket check-in | Admin verifies a ticket code, sees the event/seat/holder, and marks it `USED`; duplicate check-ins are blocked |
 | Book several seats | All-or-nothing: if one seat is taken, none are booked |
 | Cancel with refund | Refund uses the seat's real price; the next person in line gets the seat automatically (VIPs first) |
 | Undo last cancel | Restores your most recent cancellation if the seat is still free |
 | Waitlists | Sold-out events have a first-come-first-served waitlist and a VIP priority queue; you can see your place and leave |
-| My tickets | Your seats in every event, tier, ticket codes and the total you paid |
+| My tickets | Your seats in every event, tier, ticket codes, `USED` status and the total you paid |
+| Order history | Purchases, refunds and waitlist assignments with ticket codes, timestamps and net paid |
 | Auto-save | Every change is saved automatically; the program resumes where you stopped |
-| Admin tools | Add events, cancel an event with refunds for everyone, revenue report, top-selling ranking |
+| Admin tools | Add events, cancel an event with refunds for everyone, check in tickets, revenue report, top-selling ranking |
 | Venue navigation | Shows the route with the fewest stops (BFS) and the shortest route in metres (Dijkstra) |
 
 ### For learning (making the data structures visible)
@@ -110,6 +112,7 @@ Main
 | VIP priority booking | Priority queue (max-heap) | `VIPQueue.h` | 7, 12 | O(log n) |
 | Undo last cancel | Stack (LIFO) | `UndoStack.h` | 6 | O(1) |
 | User accounts | Hash table, string key (djb2) | `UserManager.h` | 14 | O(1) average |
+| Ticket check-in lookup | Hash map (`std::unordered_map`) | `EventManager.h` | 14 | O(1) average |
 | Venue navigation | Graph: BFS and Dijkstra | `VenueGraph.h` | 10-11 | O(V+E), O((V+E) log V) |
 | Sorting and searching | 5 sorts, linear and binary search | `Sorting.h` | 3, 4, 12, 13 | O(n^2) to O(n log n) |
 | Top-selling events | Max-heap (`std::priority_queue`) | `EventManager.h` | 12 | O(log n) per pop |

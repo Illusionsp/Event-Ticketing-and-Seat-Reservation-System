@@ -16,6 +16,7 @@
 #include <utility>
 #include <cctype>
 #include <initializer_list>
+#include <unordered_map>
 
 #include "EventHashTable.h"
 #include "SeatBST.h"
@@ -40,6 +41,12 @@ struct OrderRecord {
     std::string ticketCode;
 };
 
+struct CheckInRecord {
+    std::string ticketCode;
+    std::string time;
+    std::string staffUser;
+};
+
 class EventManager {
 private:
     EventHashTable eventTable;
@@ -48,11 +55,14 @@ private:
     VenueGraph venueGraph;
     std::vector<Event*> ownedEvents;
     std::vector<OrderRecord> orders;
+    std::vector<CheckInRecord> checkIns;
+    std::unordered_map<std::string, CheckInRecord> checkInIndex;
     std::string currentUser;
 
     static constexpr const char* USERS_FILE = "eventpro_users.txt";
     static constexpr const char* EVENTS_FILE = "eventpro_events.txt";
     static constexpr const char* ORDERS_FILE = "eventpro_orders.txt";
+    static constexpr const char* CHECKINS_FILE = "eventpro_checkins.txt";
     static const int MAX_SEATS = 200;
     static const int HOLD_SECONDS = 120;
     bool loadedAtStart = false;
@@ -113,6 +123,13 @@ private:
         std::transform(lowNeedle.begin(), lowNeedle.end(), lowNeedle.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return hay.find(lowNeedle) != std::string::npos;
+    }
+
+    static std::string toUpper(const std::string& text) {
+        std::string result = text;
+        std::transform(result.begin(), result.end(), result.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        return result;
     }
 
     static std::string trim(const std::string& text) {
@@ -354,6 +371,62 @@ private:
         return "EP-" + std::to_string(event->id) + "-" + std::to_string(seatNumber) + "-" + code;
     }
 
+    bool findTicket(const std::string& code, Event*& foundEvent, int& foundSeat, std::string& foundUser) const {
+        if (code.rfind("EP-", 0) != 0) return false;
+        std::vector<std::string> parts;
+        std::stringstream parser(code.substr(3));
+        std::string part;
+        while (std::getline(parser, part, '-')) parts.push_back(part);
+        if (parts.size() != 3) return false;
+        int eventId = 0;
+        int seatNumber = 0;
+        if (!parseInt(parts[0], eventId) || !parseInt(parts[1], seatNumber)) return false;
+        Event* event = eventTable.find(eventId);
+        if (event == nullptr || event->isCancelled) return false;
+        std::string owner = event->seats->getOwner(seatNumber);
+        if (owner.empty()) return false;
+        if (ticketRef(event, seatNumber, owner) != code) return false;
+        foundEvent = event;
+        foundSeat = seatNumber;
+        foundUser = owner;
+        return true;
+    }
+
+    void rebuildCheckInIndex() {
+        checkInIndex.clear();
+        for (const CheckInRecord& record : checkIns) {
+            checkInIndex[record.ticketCode] = record;
+        }
+    }
+
+    bool isTicketCheckedIn(const std::string& code, CheckInRecord* record = nullptr) const {
+        auto found = checkInIndex.find(code);
+        if (found == checkInIndex.end()) return false;
+        if (record != nullptr) *record = found->second;
+        return true;
+    }
+
+    void addCheckIn(const std::string& code) {
+        CheckInRecord record{code, nowTime(), currentUser};
+        checkIns.push_back(record);
+        checkInIndex[code] = record;
+    }
+
+    void removeCheckIn(const std::string& code) {
+        checkInIndex.erase(code);
+        for (size_t index = 0; index < checkIns.size(); index++) {
+            if (checkIns[index].ticketCode == code) {
+                checkIns.erase(checkIns.begin() + static_cast<std::ptrdiff_t>(index));
+                return;
+            }
+        }
+    }
+
+    void clearCheckIns() {
+        checkIns.clear();
+        checkInIndex.clear();
+    }
+
     void recordSale(Event* event, const std::string& username, int seatCount, double amount) {
         event->ticketsSold += seatCount;
         event->revenue += amount;
@@ -386,6 +459,7 @@ private:
         saveUsers();
         saveEvents();
         saveOrders();
+        saveCheckIns();
     }
 
     void promoteNextWaiting(Event* event, int seatNumber) {
@@ -666,8 +740,10 @@ private:
             return;
         }
         double refund = seatPrice(event, seatNumber);
+        std::string ticketCode = ticketRef(event, seatNumber, currentUser);
         event->seats->releaseSeat(seatNumber);
         recordRefund(event, currentUser, 1, refund);
+        removeCheckIn(ticketCode);
         addOrder("CANCEL", event, seatNumber, currentUser, -refund);
         undoStack.push(CancelRecord{event->id, seatNumber, currentUser, refund});
         std::cout << green("  Cancelled seat " + std::to_string(seatNumber) + ". Refund: " +
@@ -801,12 +877,42 @@ private:
         autoSave();
     }
 
+    void checkInFlow() {
+        if (!requireAdmin()) return;
+        std::string code = toUpper(getText("  Ticket code (EP-...): "));
+        Event* event = nullptr;
+        int seatNumber = 0;
+        std::string holder;
+        if (!findTicket(code, event, seatNumber, holder)) {
+            std::cout << red("  Invalid ticket code, or the ticket is no longer active.\n");
+            return;
+        }
+
+        std::cout << cyan("\n  Ticket verified:\n");
+        std::cout << "    Code   : " << code << "\n";
+        std::cout << "    Event  : " << event->name << " (" << event->date << ", " << event->venue << ")\n";
+        std::cout << "    Seat   : " << seatNumber << " (" << tierName(event, seatNumber) << ")\n";
+        std::cout << "    Holder : " << holder << "\n";
+        std::cout << "    Price  : " << formatMoney(seatPrice(event, seatNumber)) << "\n";
+
+        CheckInRecord previous;
+        if (isTicketCheckedIn(code, &previous)) {
+            std::cout << yellow("  Already checked in at " + previous.time + " by '" + previous.staffUser + "'.\n");
+            return;
+        }
+        if (!getYesNo("  Mark this ticket as used / checked in? (y/n): ")) return;
+        addCheckIn(code);
+        autoSave();
+        std::cout << green("  Checked in successfully. Ticket marked as USED.\n");
+    }
+
     double refundAllSeats(Event* event) {
         double refundTotal = 0.0;
         std::vector<std::pair<int, std::string>> bookedSeats = event->seats->getBookedSeats();
         for (const std::pair<int, std::string>& seatAndOwner : bookedSeats) {
             double seatRefund = seatPrice(event, seatAndOwner.first);
             recordRefund(event, seatAndOwner.second, 1, seatRefund);
+            removeCheckIn(ticketRef(event, seatAndOwner.first, seatAndOwner.second));
             addOrder("CANCEL", event, seatAndOwner.first, seatAndOwner.second, -seatRefund);
             refundTotal += seatRefund;
         }
@@ -1022,8 +1128,10 @@ private:
                 std::cout << "  " << padRight(event->name, 20) << padRight(event->date, 12)
                           << padRight(formatMoney(subtotal), 16) << "seats " << joinNumbers(mySeats) << "\n";
                 for (int seatNumber : mySeats) {
+                    std::string code = ticketRef(event, seatNumber, currentUser);
+                    std::string used = isTicketCheckedIn(code) ? yellow(" [USED]") : "";
                     std::cout << "      seat " << std::setw(3) << seatNumber << "  " << padRight(tierName(event, seatNumber), 10)
-                              << "code " << ticketRef(event, seatNumber, currentUser) << "\n";
+                              << "code " << code << used << "\n";
                 }
                 totalPaid += subtotal;
                 ticketCount += static_cast<int>(mySeats.size());
@@ -1139,14 +1247,25 @@ private:
         return static_cast<bool>(file);
     }
 
+    bool saveCheckIns() const {
+        std::ofstream file(CHECKINS_FILE);
+        if (!file) return false;
+        file << "#v1\n";
+        for (const CheckInRecord& record : checkIns) {
+            file << record.ticketCode << '|' << record.time << '|' << record.staffUser << '\n';
+        }
+        return static_cast<bool>(file);
+    }
+
     void saveAllData() const {
-        if (!saveUsers() || !saveEvents() || !saveOrders()) {
+        if (!saveUsers() || !saveEvents() || !saveOrders() || !saveCheckIns()) {
             std::cout << red("  Could not write the data files.\n");
             return;
         }
         std::cout << green("  Saved " + std::to_string(userManager.size()) + " user(s), " +
-                           std::to_string(eventTable.size()) + " event(s), and " +
-                           std::to_string(orders.size()) + " order record(s).\n");
+                           std::to_string(eventTable.size()) + " event(s), " +
+                           std::to_string(orders.size()) + " order record(s), and " +
+                           std::to_string(checkIns.size()) + " check-in(s).\n");
     }
 
     static bool readUsers(std::vector<User>& loadedUsers) {
@@ -1243,12 +1362,29 @@ private:
         return true;
     }
 
+    static bool readCheckIns(std::vector<CheckInRecord>& loadedCheckIns) {
+        std::ifstream file(CHECKINS_FILE);
+        if (!file) return true; // optional file for backward compatibility
+        std::string line;
+        if (!std::getline(file, line) || trim(line) != "#v1") return false;
+        while (std::getline(file, line)) {
+            line = trim(line);
+            if (line.empty()) continue;
+            std::vector<std::string> parts = splitLine(line);
+            if (parts.size() != 3) return false;
+            loadedCheckIns.push_back(CheckInRecord{parts[0], parts[1], parts[2]});
+        }
+        return true;
+    }
+
     void replaceAllData(const std::vector<User>& loadedUsers, const std::vector<Event*>& loadedEvents,
-                        const std::vector<OrderRecord>& loadedOrders) {
+                        const std::vector<OrderRecord>& loadedOrders,
+                        const std::vector<CheckInRecord>& loadedCheckIns) {
         deleteAllEvents();
         userManager.clear();
         undoStack.clear();
         orders.clear();
+        clearCheckIns();
         for (const User& user : loadedUsers) userManager.insertUser(user);
         for (Event* event : loadedEvents) {
             event->ticketsSold = event->seats->countBooked();
@@ -1260,6 +1396,8 @@ private:
             else deleteEvent(event);
         }
         orders = loadedOrders;
+        checkIns = loadedCheckIns;
+        rebuildCheckInIndex();
         if (userManager.findUser(currentUser) == nullptr) currentUser = "";
     }
 
@@ -1267,11 +1405,13 @@ private:
         std::vector<User> loadedUsers;
         std::vector<Event*> loadedEvents;
         std::vector<OrderRecord> loadedOrders;
-        if (!readUsers(loadedUsers) || !readEvents(loadedEvents) || !readOrders(loadedOrders)) {
+        std::vector<CheckInRecord> loadedCheckIns;
+        if (!readUsers(loadedUsers) || !readEvents(loadedEvents) || !readOrders(loadedOrders) ||
+            !readCheckIns(loadedCheckIns)) {
             for (Event* event : loadedEvents) deleteEvent(event);
             return false;
         }
-        replaceAllData(loadedUsers, loadedEvents, loadedOrders);
+        replaceAllData(loadedUsers, loadedEvents, loadedOrders, loadedCheckIns);
         return true;
     }
 
@@ -1281,6 +1421,7 @@ private:
         userManager.clear();
         undoStack.clear();
         orders.clear();
+        clearCheckIns();
         currentUser = "";
         initSampleData();
         autoSave();
@@ -1455,12 +1596,14 @@ private:
             int choice = chooseOption("Main > Admin Panel",
                 {{"Add event", "Create a new event"},
                  {"Cancel event", "Cancel it and refund everyone"},
+                 {"Ticket check-in", "Verify a code and mark it used"},
                  {"Revenue report", "Income per event and in total"},
                  {"Top-selling events", "Ranking by tickets sold"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) adminAddEvent();
             else if (choice == 2) cancelEventFlow();
-            else if (choice == 3) showRevenueReport();
+            else if (choice == 3) checkInFlow();
+            else if (choice == 4) showRevenueReport();
             else showTopSelling();
             pause();
         }
