@@ -807,6 +807,7 @@ private:
         for (const std::pair<int, std::string>& seatAndOwner : bookedSeats) {
             double seatRefund = seatPrice(event, seatAndOwner.first);
             recordRefund(event, seatAndOwner.second, 1, seatRefund);
+            addOrder("CANCEL", event, seatAndOwner.first, seatAndOwner.second, -seatRefund);
             refundTotal += seatRefund;
         }
         event->seats->releaseAll();
