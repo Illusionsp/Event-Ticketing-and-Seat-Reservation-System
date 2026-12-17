@@ -660,34 +660,6 @@ private:
         std::cout << cyan(stats.str());
     }
 
-    void browseByCategory() {
-        std::vector<std::string> categories = eventTable.getCategories();
-        if (categories.empty()) {
-            std::cout << yellow("  There are no events yet.\n");
-            return;
-        }
-        for (size_t index = 0; index < categories.size(); index++) {
-            std::cout << "  " << (index + 1) << ". " << categories[index] << "\n";
-        }
-        int choice = getInt("  Choose a category (0 = back): ", 0, static_cast<int>(categories.size()));
-        if (choice == 0) return;
-        std::vector<Event*> matches = eventTable.findByCategory(categories[choice - 1]);
-        std::cout << cyan("  " + std::to_string(matches.size()) + " event(s) in '" + categories[choice - 1] + "':\n");
-        printEventTable(matches);
-    }
-
-    void dateRangeFlow() {
-        std::string fromDate = getDate("  From date (YYYY-MM-DD): ");
-        std::string toDate = getDate("  To date   (YYYY-MM-DD): ");
-        if (fromDate > toDate) {
-            std::string tmp = fromDate; fromDate = toDate; toDate = tmp;
-            std::cout << yellow("  The dates were in reverse order, so they were swapped.\n");
-        }
-        std::vector<Event*> matches = eventTable.findByDateRange(fromDate, toDate);
-        std::cout << cyan("  " + std::to_string(matches.size()) + " event(s) from " + fromDate + " to " + toDate + ":\n");
-        printEventTable(matches);
-    }
-
     void searchEventsFlow() {
         std::string keyword = getLine("  Keyword (name/venue/category, blank = any): ");
         std::string category = getLine("  Category (blank = any): ");
@@ -1272,30 +1244,6 @@ private:
             std::cout << "  #" << rank << "  " << padRight(event->name, 20) << std::setw(4)
                       << event->ticketsSold << " sold  " << green(std::string(event->ticketsSold, '#')) << "\n";
         }
-    }
-
-    void printTreeDrawing(const SeatBST& tree) const {
-        std::cout << cyan("  Read it sideways: root on the LEFT, bigger seats ABOVE a node, smaller BELOW. * = booked") << "\n\n";
-        std::vector<std::string> lines = tree.drawSideways();
-        for (const std::string& line : lines) {
-            bool booked = line.find('*') != std::string::npos;
-            std::cout << "    " << (booked ? red(line) : green(line)) << "\n";
-        }
-    }
-
-    void showSeatTree() {
-        Event* event = selectEvent(true);
-        if (event == nullptr) return;
-        const SeatBST& tree = *event->seats;
-        std::cout << "\n  " << bold("Seat BST of " + event->name) << "  (root = seat " << tree.getRootSeat()
-                  << ", height " << tree.height() << ", " << tree.getSeatCount() << " seats)\n\n";
-        if (tree.getSeatCount() <= 63) printTreeDrawing(tree);
-        else std::cout << yellow("  (more than 63 seats is too big to draw; the traversals are below)\n");
-        std::cout << "\n  " << bold("Pre-order  (node, left, right): ") << joinNumbers(tree.preOrder()) << "\n";
-        std::cout << "  " << bold("In-order   (left, node, right): ") << joinNumbers(tree.inOrder())
-                  << cyan("   <- always sorted!") << "\n";
-        std::cout << "  " << bold("Post-order (left, right, node): ") << joinNumbers(tree.postOrder()) << "\n";
-        std::cout << cyan("\n  Built from the MIDDLE seat outwards, so the tree stays balanced: height ~ log2(N) + 1.\n");
     }
 
     void sortEventsFlow() {
