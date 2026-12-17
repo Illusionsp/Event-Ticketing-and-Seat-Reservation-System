@@ -51,8 +51,7 @@ Locked options show what you need (`[login]`, `[admin]`).
   | [1] Account             Login, register, change password       |
   | [2] Browse events       Search, sort, see the seats            |
   | [3] My bookings         Book, tickets, orders, alerts  [login] |
-  | [4] Venue navigation    Find your way inside the venue         |
-  | [5] Admin panel         Events, edit, check-in, sales  [admin] |
+  | [4] Admin panel         Events, edit, check-in, sales  [admin] |
   +----------------------------------------------------------------+
   | [0] Exit                                                       |
   | Demo accounts: admin/admin123  vip1/vip123  user1/pass123      |
@@ -64,8 +63,7 @@ Main
  1. Account           -> Login | Register | Change password | Logout
  2. Browse events     -> List all | Search/filter | By category | By date range | Sort events | Seat grid | Seat tree
  3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Export tickets | Notifications | My waitlists
- 4. Venue navigation  (runs directly)
- 5. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling | Edit event
+ 4. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling | Edit event
  0. Exit
 ```
 
@@ -92,13 +90,12 @@ Main
 | Auto-save | Every change is saved automatically; the program resumes where you stopped |
 | Admin tools | Add/cancel events, check in tickets, filter/export sales orders, revenue report, top-selling ranking |
 | Admin edit event | Rename or reschedule an event; price and seat count can change only when no seats are booked and nobody is waiting |
-| Venue navigation | Shows the route with the fewest stops (BFS) and the shortest route in metres (Dijkstra) |
 
 ### For learning (making the data structures visible)
 | Feature | What it shows |
 |---------|---------------|
 | Seat tree | The seat BST drawn sideways with pre-, in- and post-order lists and its height |
-| Sort events | Your own stable merge sort on real events (by price, date, name or tickets sold) |
+| Sort events | Merge sort on real events (by price, date, name or tickets sold) |
 | Enhanced search | Linear scan with keyword, category, date, price, availability filters and optional stable sort |
 
 ---
@@ -116,8 +113,7 @@ Main
 | Ticket check-in lookup | Hash map (`std::unordered_map`) | `EventManager.h` | 14 | O(1) average |
 | Orders and notifications | Dynamic arrays (`std::vector`) | `EventManager.h` | 2, 6 | O(1) append, O(n) scan |
 | Admin edit event | Hash lookup + optional BST rebuild | `EventManager.h` | 8-9, 14 | O(1) find, O(n) rebuild |
-| Venue navigation | Graph: BFS and Dijkstra | `VenueGraph.h` | 10-11 | O(V+E), O((V+E) log V) |
-| Sorting and searching | 5 sorts, linear and binary search | `Sorting.h` | 3, 4, 12, 13 | O(n^2) to O(n log n) |
+| Sorting events | Merge sort | `Sorting.h` | 13 | O(n log n) |
 | Top-selling events | Max-heap (`std::priority_queue`) | `EventManager.h` | 12 | O(log n) per pop |
 | Everything together | Controller + menus + file I/O | `EventManager.h` | 3-14 | - |
 
@@ -132,23 +128,18 @@ Event Ticketing and Seat Reservation System/
 |-- Makefile                   make / make run / make clean
 |-- build.sh                   build and run on Linux / macOS
 |-- build.bat                  build and run on Windows (MinGW)
-|-- src/                       the 10 source files (kept flat on purpose)
-|   |-- main.cpp                 entry point
-|   |-- EventManager.h           controller: menus, input, rules, file I/O, owns the memory
-|   |-- EventHashTable.h         hash table of events (also defines the Event record)
-|   |-- SeatBST.h                binary search tree of seats
-|   |-- WaitlistQueue.h          FIFO queue
-|   |-- VIPQueue.h               priority queue (heap)
-|   |-- UndoStack.h              stack
-|   |-- UserManager.h            hash table of users
-|   |-- VenueGraph.h             graph, BFS, Dijkstra
-|   `-- Sorting.h                sorting and searching algorithms
-|-- docs/
-|   |-- ARCHITECTURE.md          module map, ownership rules, how the modules work together, file format
-|   |-- TEST_SCRIPT.md           presentation script with expected results
-|   `-- VIVA_CHEAT_SHEET.md      every feature: structure, complexity, edge case
+|-- src/                       source files
+|   |-- main.cpp               entry point
+|   |-- EventManager.h         menus, input, rules, file I/O
+|   |-- EventHashTable.h       hash table of events (also defines the Event record)
+|   |-- SeatBST.h              binary search tree of seats
+|   |-- WaitlistQueue.h        FIFO queue
+|   |-- VIPQueue.h             priority queue (heap)
+|   |-- UndoStack.h            stack
+|   |-- UserManager.h          hash table of users
+|   `-- Sorting.h              merge sort for events
 `-- tests/
-    `-- run_smoke_test.sh        12-check automated build + flow test (Linux/macOS)
+    `-- run_smoke_test.sh      build + 12 flow checks (Linux/macOS)
 ```
 
 Data files are created in the folder you run the program from: `eventpro_users.txt`,
@@ -157,17 +148,7 @@ Data files are created in the folder you run the program from: `eventpro_users.t
 
 ---
 
-## 6. How to prepare for the presentation
-
-1. Run **Tools > Reset sample data** (`6 > 3`) so you start from the sample data.
-2. Follow `docs/TEST_SCRIPT.md` two or three times until you can do it without looking.
-3. Learn `docs/VIVA_CHEAT_SHEET.md`: for each feature, the data structure, the complexity and one edge case.
-4. Read `docs/ARCHITECTURE.md` so you can explain why each module exists and who owns the memory.
-5. Be ready to walk through `SeatBST.h`, `EventHashTable.h`, `WaitlistQueue.h` and `UndoStack.h` line by line.
-
----
-
-## 7. Limitations (be honest in the viva)
+## 6. Limitations
 
 - **Payment is simulated.** No real money, card or phone data is used.
 - **Password hashing is educational.** It is a simple djb2 hash with the username as salt. Real systems use bcrypt or Argon2.

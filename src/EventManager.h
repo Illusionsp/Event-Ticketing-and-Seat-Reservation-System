@@ -11,12 +11,8 @@
 #include <limits>
 #include <chrono>
 #include <ctime>
-#include <random>
-#include <algorithm>
 #include <utility>
 #include <cctype>
-#include <initializer_list>
-#include <unordered_map>
 
 #include "EventHashTable.h"
 #include "SeatBST.h"
@@ -24,7 +20,6 @@
 #include "VIPQueue.h"
 #include "UndoStack.h"
 #include "UserManager.h"
-#include "VenueGraph.h"
 #include "Sorting.h"
 
 struct InputClosedException {};
@@ -60,11 +55,9 @@ private:
     EventHashTable eventTable;
     UserManager userManager;
     UndoStack undoStack;
-    VenueGraph venueGraph;
     std::vector<Event*> ownedEvents;
     std::vector<OrderRecord> orders;
     std::vector<CheckInRecord> checkIns;
-    std::unordered_map<std::string, CheckInRecord> checkInIndex;
     std::vector<NotificationRecord> notifications;
     std::string currentUser;
 
@@ -144,17 +137,14 @@ private:
         if (needle.empty()) return true;
         std::string hay = text;
         std::string lowNeedle = needle;
-        std::transform(hay.begin(), hay.end(), hay.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        std::transform(lowNeedle.begin(), lowNeedle.end(), lowNeedle.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        for (size_t i = 0; i < hay.size(); i++) hay[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(hay[i])));
+        for (size_t i = 0; i < lowNeedle.size(); i++) lowNeedle[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lowNeedle[i])));
         return hay.find(lowNeedle) != std::string::npos;
     }
 
     static std::string toUpper(const std::string& text) {
         std::string result = text;
-        std::transform(result.begin(), result.end(), result.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        for (size_t i = 0; i < result.size(); i++) result[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(result[i])));
         return result;
     }
 
@@ -308,21 +298,26 @@ private:
         return false;
     }
 
-    static Event* allocateEvent(int id, const std::string& name, const std::string& venue,
-                                const std::string& category, const std::string& date,
-                                double price, int seatCount) {
-        Event* newEvent = new Event;
-        newEvent->id = id;
-        newEvent->name = name;
-        newEvent->venue = venue;
-        newEvent->category = category;
-        newEvent->date = date;
-        newEvent->price = price;
-        newEvent->totalSeats = seatCount;
-        newEvent->seats = new SeatBST(seatCount);
-        newEvent->waitlist = new WaitlistQueue();
-        newEvent->vipQueue = new VIPQueue();
-        return newEvent;
+    Event* createEvent(int id, const std::string& name, const std::string& venue,
+                       const std::string& category, const std::string& date,
+                       double price, int seatCount) {
+        Event* e = new Event;
+        e->id = id;
+        e->name = name;
+        e->venue = venue;
+        e->category = category;
+        e->date = date;
+        e->price = price;
+        e->totalSeats = seatCount;
+        e->seats = new SeatBST(seatCount);
+        e->waitlist = new WaitlistQueue();
+        e->vipQueue = new VIPQueue();
+        if (!eventTable.insert(e)) {
+            delete e->seats; delete e->waitlist; delete e->vipQueue; delete e;
+            return nullptr;
+        }
+        ownedEvents.push_back(e);
+        return e;
     }
 
     static void deleteEvent(Event* event) {
@@ -330,18 +325,6 @@ private:
         delete event->waitlist;
         delete event->vipQueue;
         delete event;
-    }
-
-    Event* createEvent(int id, const std::string& name, const std::string& venue,
-                       const std::string& category, const std::string& date,
-                       double price, int seatCount) {
-        Event* newEvent = allocateEvent(id, name, venue, category, date, price, seatCount);
-        if (!eventTable.insert(newEvent)) {
-            deleteEvent(newEvent);
-            return nullptr;
-        }
-        ownedEvents.push_back(newEvent);
-        return newEvent;
     }
 
     void deleteAllEvents() {
@@ -356,7 +339,6 @@ private:
         userManager.registerUser("admin", "admin123", false);
         userManager.registerUser("vip1", "vip123", true);
         userManager.registerUser("user1", "pass123", false);
-        venueGraph.loadDefaultVenue();
     }
 
     static void printEventHeader() {
@@ -462,28 +444,22 @@ private:
         return true;
     }
 
-    void rebuildCheckInIndex() {
-        checkInIndex.clear();
-        for (const CheckInRecord& record : checkIns) {
-            checkInIndex[record.ticketCode] = record;
-        }
-    }
 
     bool isTicketCheckedIn(const std::string& code, CheckInRecord* record = nullptr) const {
-        auto found = checkInIndex.find(code);
-        if (found == checkInIndex.end()) return false;
-        if (record != nullptr) *record = found->second;
-        return true;
+        for (const CheckInRecord& item : checkIns) {
+            if (item.ticketCode == code) {
+                if (record != nullptr) *record = item;
+                return true;
+            }
+        }
+        return false;
     }
 
     void addCheckIn(const std::string& code) {
-        CheckInRecord record{code, nowTime(), currentUser};
-        checkIns.push_back(record);
-        checkInIndex[code] = record;
+        checkIns.push_back(CheckInRecord{code, nowTime(), currentUser});
     }
 
     void removeCheckIn(const std::string& code) {
-        checkInIndex.erase(code);
         for (size_t index = 0; index < checkIns.size(); index++) {
             if (checkIns[index].ticketCode == code) {
                 checkIns.erase(checkIns.begin() + static_cast<std::ptrdiff_t>(index));
@@ -494,7 +470,6 @@ private:
 
     void clearCheckIns() {
         checkIns.clear();
-        checkInIndex.clear();
     }
 
     int unreadNotificationCount(const std::string& username) const {
@@ -681,9 +656,7 @@ private:
         printEventTable(eventTable.getAllEvents());
         std::vector<int> chainLengths = eventTable.getChainLengths();
         std::ostringstream stats;
-        stats << "  Hash table: " << eventTable.size() << " events in " << eventTable.getTableSize()
-              << " buckets, load factor " << std::fixed << std::setprecision(2) << eventTable.loadFactor()
-              << ", chain lengths [" << joinNumbers(chainLengths) << "]\n";
+        stats << "  Hash table: " << eventTable.size() << " events, chain lengths [" << joinNumbers(chainLengths) << "]\n";
         std::cout << cyan(stats.str());
     }
 
@@ -707,7 +680,7 @@ private:
         std::string fromDate = getDate("  From date (YYYY-MM-DD): ");
         std::string toDate = getDate("  To date   (YYYY-MM-DD): ");
         if (fromDate > toDate) {
-            std::swap(fromDate, toDate);
+            std::string tmp = fromDate; fromDate = toDate; toDate = tmp;
             std::cout << yellow("  The dates were in reverse order, so they were swapped.\n");
         }
         std::vector<Event*> matches = eventTable.findByDateRange(fromDate, toDate);
@@ -729,7 +702,7 @@ private:
             return;
         }
         if (!fromDate.empty() && !toDate.empty() && fromDate > toDate) {
-            std::swap(fromDate, toDate);
+            std::string tmp = fromDate; fromDate = toDate; toDate = tmp;
             std::cout << yellow("  The dates were in reverse order, so they were swapped.\n");
         }
         std::string minText = getLine("  Min price ETB (blank = any): ");
@@ -745,7 +718,7 @@ private:
             return;
         }
         if (minPrice >= 0 && maxPrice >= 0 && minPrice > maxPrice) {
-            std::swap(minPrice, maxPrice);
+            double tmp = minPrice; minPrice = maxPrice; maxPrice = tmp;
             std::cout << yellow("  Min/max prices were swapped.\n");
         }
         bool availableOnly = getYesNo("  Only events with free seats? (y/n): ");
@@ -867,7 +840,13 @@ private:
         }
         recordSale(event, currentUser, static_cast<int>(seats.size()), totalPrice(event, seats));
         std::vector<int> sortedSeats = seats;
-        std::sort(sortedSeats.begin(), sortedSeats.end());
+        for (size_t i = 0; i < sortedSeats.size(); i++) {
+            for (size_t j = i + 1; j < sortedSeats.size(); j++) {
+                if (sortedSeats[j] < sortedSeats[i]) {
+                    int tmp = sortedSeats[i]; sortedSeats[i] = sortedSeats[j]; sortedSeats[j] = tmp;
+                }
+            }
+        }
         for (int seatNumber : sortedSeats) {
             addOrder("PURCHASE", event, seatNumber, currentUser, seatPrice(event, seatNumber));
             printETicket(event, seatNumber);
@@ -989,35 +968,6 @@ private:
                   << event->vipQueue->size() << " VIP\n";
     }
 
-    std::string formatRoute(const std::vector<int>& route) const {
-        std::string text;
-        for (size_t index = 0; index < route.size(); index++) {
-            if (index > 0) text += " -> ";
-            text += venueGraph.getLocationName(route[index]);
-        }
-        return text;
-    }
-
-    void navigateVenue() {
-        int locationCount = venueGraph.getLocationCount();
-        for (int index = 0; index < locationCount; index++) {
-            std::cout << "  " << std::setw(2) << (index + 1) << ". " << venueGraph.getLocationName(index) << "\n";
-        }
-        int start = getInt("  From (number): ", 1, locationCount) - 1;
-        int end = getInt("  To   (number): ", 1, locationCount) - 1;
-        std::vector<int> bfsRoute = venueGraph.bfsPath(start, end);
-        int shortestDistance = 0;
-        std::vector<int> dijkstraRoute = venueGraph.dijkstraPath(start, end, shortestDistance);
-        if (bfsRoute.empty() || dijkstraRoute.empty()) {
-            std::cout << red("  No route exists between those locations.\n");
-            return;
-        }
-        std::cout << bold("\n  BFS (fewest stops):\n") << "    " << formatRoute(bfsRoute) << "\n    "
-                  << (bfsRoute.size() - 1) << " step(s), " << venueGraph.pathDistance(bfsRoute) << " m\n";
-        std::cout << bold("  Dijkstra (shortest distance):\n") << "    " << formatRoute(dijkstraRoute) << "\n    "
-                  << (dijkstraRoute.size() - 1) << " step(s), " << shortestDistance << " m\n";
-    }
-
     void adminAddEvent() {
         if (!requireAdmin()) return;
         std::string name = getText("  Event name: ");
@@ -1102,10 +1052,12 @@ private:
 
         std::vector<std::string> affectedUsers;
         auto addAffectedUser = [&affectedUsers](const std::string& username) {
-            if (!username.empty() &&
-                std::find(affectedUsers.begin(), affectedUsers.end(), username) == affectedUsers.end()) {
-                affectedUsers.push_back(username);
+            if (username.empty()) return;
+            bool exists = false;
+            for (size_t i = 0; i < affectedUsers.size(); i++) {
+                if (affectedUsers[i] == username) { exists = true; break; }
             }
+            if (!exists) affectedUsers.push_back(username);
         };
         for (const std::pair<int, std::string>& seat : event->seats->getBookedSeats()) {
             addAffectedUser(seat.second);
@@ -1236,7 +1188,7 @@ private:
             return;
         }
         if (!fromDate.empty() && !toDate.empty() && fromDate > toDate) {
-            std::swap(fromDate, toDate);
+            std::string tmp = fromDate; fromDate = toDate; toDate = tmp;
             std::cout << yellow("  Dates were swapped.\n");
         }
 
@@ -1600,8 +1552,18 @@ private:
         if (!parseInt(parts[1], id) || !parseDouble(parts[6], price) ||
             !parseInt(parts[7], seatCount) || !parseInt(parts[8], cancelledFlag)) return nullptr;
         if (id <= 0 || price < 0 || seatCount <= 0 || seatCount > MAX_SEATS || !isValidDate(parts[5])) return nullptr;
-        Event* event = allocateEvent(id, parts[2], parts[3], parts[4], parts[5], price, seatCount);
+        Event* event = new Event;
+        event->id = id;
+        event->name = parts[2];
+        event->venue = parts[3];
+        event->category = parts[4];
+        event->date = parts[5];
+        event->price = price;
+        event->totalSeats = seatCount;
         event->isCancelled = (cancelledFlag == 1);
+        event->seats = new SeatBST(seatCount);
+        event->waitlist = new WaitlistQueue();
+        event->vipQueue = new VIPQueue();
         return event;
     }
 
@@ -1725,7 +1687,6 @@ private:
         orders = loadedOrders;
         checkIns = loadedCheckIns;
         notifications = loadedNotifications;
-        rebuildCheckInIndex();
         if (userManager.findUser(currentUser) == nullptr) currentUser = "";
     }
 
@@ -1968,8 +1929,7 @@ private:
             case 1: accountMenu(); break;
             case 2: browseMenu(); break;
             case 3: bookingMenu(); break;
-            case 4: navigateVenue(); pause(); break;
-            case 5: adminMenu(); break;
+            case 4: adminMenu(); break;
             default: break;
         }
     }
@@ -1983,7 +1943,6 @@ private:
                 {{"Account", "Login, register, logout", ""},
                  {"Browse events", "Search, sort, see the seats", ""},
                  {"My bookings", "Book, tickets, orders, alerts", needLogin},
-                 {"Venue navigation", "Find your way inside the venue", ""},
                  {"Admin panel", "Events, check-in, sales reports", needAdmin}}, "Exit", hint);
             if (choice == 0) return;
             handleMainChoice(choice);

@@ -3,26 +3,25 @@
 
 #include <string>
 #include <vector>
-#include <algorithm>
 #include <cctype>
 #include "SeatBST.h"
 #include "WaitlistQueue.h"
 #include "VIPQueue.h"
 
 struct Event {
-    int id = 0;
+    int id;
     std::string name;
     std::string venue;
     std::string category;
     std::string date;
-    double price = 0.0;
-    int totalSeats = 0;
-    int ticketsSold = 0;
-    double revenue = 0.0;
-    bool isCancelled = false;
-    SeatBST* seats = nullptr;
-    WaitlistQueue* waitlist = nullptr;
-    VIPQueue* vipQueue = nullptr;
+    double price;
+    int totalSeats;
+    int ticketsSold;
+    double revenue;
+    bool isCancelled;
+    SeatBST* seats;
+    WaitlistQueue* waitlist;
+    VIPQueue* vipQueue;
 };
 
 struct EventNode {
@@ -41,27 +40,19 @@ private:
         return eventId % TABLE_SIZE;
     }
 
-    static std::string toLower(const std::string& text) {
+    static std::string toLower(std::string text) {
         std::string result = text;
-        for (char& letter : result) {
-            letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+        for (int i = 0; i < (int)result.size(); i++) {
+            result[i] = (char)std::tolower((unsigned char)result[i]);
         }
         return result;
     }
 
-    static bool compareById(const Event* first, const Event* second) {
-        return first->id < second->id;
-    }
-
-    static bool compareByDate(const Event* first, const Event* second) {
-        if (first->date != second->date) return first->date < second->date;
-        return first->id < second->id;
-    }
-
 public:
-    EventHashTable() : eventCount(0) {
-        for (int index = 0; index < TABLE_SIZE; index++) {
-            buckets[index] = nullptr;
+    EventHashTable() {
+        eventCount = 0;
+        for (int i = 0; i < TABLE_SIZE; i++) {
+            buckets[i] = NULL;
         }
     }
 
@@ -69,14 +60,30 @@ public:
         clear();
     }
 
-    EventHashTable(const EventHashTable&) = delete;
-    EventHashTable& operator=(const EventHashTable&) = delete;
+    int size() const { return eventCount; }
+    bool isEmpty() const { return eventCount == 0; }
+
+    void clear() {
+        for (int i = 0; i < TABLE_SIZE; i++) {
+            EventNode* current = buckets[i];
+            while (current != NULL) {
+                EventNode* nextNode = current->next;
+                delete current;
+                current = nextNode;
+            }
+            buckets[i] = NULL;
+        }
+        eventCount = 0;
+    }
 
     bool insert(Event* newEvent) {
-        if (newEvent == nullptr) return false;
-        if (find(newEvent->id) != nullptr) return false;
+        if (newEvent == NULL) return false;
+        if (find(newEvent->id) != NULL) return false;
+
         int index = hashFunction(newEvent->id);
-        EventNode* newNode = new EventNode{newEvent, buckets[index]};
+        EventNode* newNode = new EventNode;
+        newNode->event = newEvent;
+        newNode->next = buckets[index];
         buckets[index] = newNode;
         eventCount++;
         return true;
@@ -84,21 +91,22 @@ public:
 
     Event* find(int eventId) const {
         int index = hashFunction(eventId);
-        EventNode* current = buckets[index];
-        while (current != nullptr) {
-            if (current->event->id == eventId) return current->event;
-            current = current->next;
+        EventNode* temp = buckets[index];
+        while (temp != NULL) {
+            if (temp->event->id == eventId) return temp->event;
+            temp = temp->next;
         }
-        return nullptr;
+        return NULL;
     }
 
     bool remove(int eventId) {
         int index = hashFunction(eventId);
         EventNode* current = buckets[index];
-        EventNode* previous = nullptr;
-        while (current != nullptr) {
+        EventNode* previous = NULL;
+
+        while (current != NULL) {
             if (current->event->id == eventId) {
-                if (previous == nullptr) buckets[index] = current->next;
+                if (previous == NULL) buckets[index] = current->next;
                 else previous->next = current->next;
                 delete current;
                 eventCount--;
@@ -112,22 +120,36 @@ public:
 
     std::vector<Event*> getAllEvents() const {
         std::vector<Event*> allEvents;
-        for (int index = 0; index < TABLE_SIZE; index++) {
-            for (EventNode* node = buckets[index]; node != nullptr; node = node->next) {
-                allEvents.push_back(node->event);
+        for (int i = 0; i < TABLE_SIZE; i++) {
+            EventNode* temp = buckets[i];
+            while (temp != NULL) {
+                allEvents.push_back(temp->event);
+                temp = temp->next;
             }
         }
-        std::sort(allEvents.begin(), allEvents.end(), compareById);
+
+        // simple sort by id (selection sort)
+        for (int i = 0; i < (int)allEvents.size(); i++) {
+            int minIndex = i;
+            for (int j = i + 1; j < (int)allEvents.size(); j++) {
+                if (allEvents[j]->id < allEvents[minIndex]->id) minIndex = j;
+            }
+            if (minIndex != i) {
+                Event* temp = allEvents[i];
+                allEvents[i] = allEvents[minIndex];
+                allEvents[minIndex] = temp;
+            }
+        }
         return allEvents;
     }
 
-    std::vector<Event*> findByCategory(const std::string& category) const {
+    std::vector<Event*> findByCategory(std::string category) const {
         std::vector<Event*> matches;
         std::string wanted = toLower(category);
         std::vector<Event*> allEvents = getAllEvents();
-        for (Event* candidate : allEvents) {
-            if (toLower(candidate->category) == wanted) {
-                matches.push_back(candidate);
+        for (int i = 0; i < (int)allEvents.size(); i++) {
+            if (toLower(allEvents[i]->category) == wanted) {
+                matches.push_back(allEvents[i]);
             }
         }
         return matches;
@@ -136,79 +158,64 @@ public:
     std::vector<std::string> getCategories() const {
         std::vector<std::string> categories;
         std::vector<Event*> allEvents = getAllEvents();
-        for (Event* current : allEvents) {
-            bool alreadyListed = false;
-            for (const std::string& existing : categories) {
-                if (toLower(existing) == toLower(current->category)) alreadyListed = true;
+        for (int i = 0; i < (int)allEvents.size(); i++) {
+            bool already = false;
+            for (int j = 0; j < (int)categories.size(); j++) {
+                if (toLower(categories[j]) == toLower(allEvents[i]->category)) already = true;
             }
-            if (!alreadyListed) categories.push_back(current->category);
+            if (!already) categories.push_back(allEvents[i]->category);
         }
         return categories;
     }
 
-    std::vector<Event*> findByDateRange(const std::string& fromDate,
-                                        const std::string& toDate) const {
+    std::vector<Event*> findByDateRange(std::string fromDate, std::string toDate) const {
         std::vector<Event*> allEvents = getAllEvents();
-        std::sort(allEvents.begin(), allEvents.end(), compareByDate);
+
+        // sort by date then id (simple)
+        for (int i = 0; i < (int)allEvents.size(); i++) {
+            int minIndex = i;
+            for (int j = i + 1; j < (int)allEvents.size(); j++) {
+                bool smaller = false;
+                if (allEvents[j]->date < allEvents[minIndex]->date) smaller = true;
+                else if (allEvents[j]->date == allEvents[minIndex]->date && allEvents[j]->id < allEvents[minIndex]->id) smaller = true;
+                if (smaller) minIndex = j;
+            }
+            if (minIndex != i) {
+                Event* temp = allEvents[i];
+                allEvents[i] = allEvents[minIndex];
+                allEvents[minIndex] = temp;
+            }
+        }
+
         std::vector<Event*> matches;
-        for (Event* candidate : allEvents) {
-            if (candidate->date > toDate) break;
-            if (candidate->date >= fromDate) matches.push_back(candidate);
+        for (int i = 0; i < (int)allEvents.size(); i++) {
+            if (allEvents[i]->date > toDate) break;
+            if (allEvents[i]->date >= fromDate) matches.push_back(allEvents[i]);
         }
         return matches;
     }
 
     std::vector<int> getChainLengths() const {
         std::vector<int> lengths;
-        for (int index = 0; index < TABLE_SIZE; index++) {
-            int length = 0;
-            for (EventNode* node = buckets[index]; node != nullptr; node = node->next) {
-                length++;
+        for (int i = 0; i < TABLE_SIZE; i++) {
+            int len = 0;
+            EventNode* temp = buckets[i];
+            while (temp != NULL) {
+                len++;
+                temp = temp->next;
             }
-            lengths.push_back(length);
+            lengths.push_back(len);
         }
         return lengths;
-    }
-
-    std::vector<std::string> getBucketChain(int bucketIndex) const {
-        std::vector<std::string> chain;
-        if (bucketIndex < 0 || bucketIndex >= TABLE_SIZE) return chain;
-        for (EventNode* node = buckets[bucketIndex]; node != nullptr; node = node->next) {
-            chain.push_back("#" + std::to_string(node->event->id) + " " + node->event->name);
-        }
-        return chain;
     }
 
     int getMaxId() const {
         int maxId = 0;
         std::vector<Event*> allEvents = getAllEvents();
-        for (Event* current : allEvents) {
-            if (current->id > maxId) maxId = current->id;
+        for (int i = 0; i < (int)allEvents.size(); i++) {
+            if (allEvents[i]->id > maxId) maxId = allEvents[i]->id;
         }
         return maxId;
-    }
-
-    int size() const { return eventCount; }
-
-    bool isEmpty() const { return eventCount == 0; }
-
-    int getTableSize() const { return TABLE_SIZE; }
-
-    double loadFactor() const {
-        return static_cast<double>(eventCount) / TABLE_SIZE;
-    }
-
-    void clear() {
-        for (int index = 0; index < TABLE_SIZE; index++) {
-            EventNode* current = buckets[index];
-            while (current != nullptr) {
-                EventNode* nextNode = current->next;
-                delete current;
-                current = nextNode;
-            }
-            buckets[index] = nullptr;
-        }
-        eventCount = 0;
     }
 };
 

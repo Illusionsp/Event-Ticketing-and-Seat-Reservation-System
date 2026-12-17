@@ -40,11 +40,11 @@ if [[ -z "$CODE" ]]; then
 fi
 
 echo "3/12 Admin ticket check-in"
-run checkin.out '1' '1' 'admin' 'admin123' '' '0' '5' '3' "$CODE" 'y' '' '0' '0'
+run checkin.out '1' '1' 'admin' 'admin123' '' '0' '4' '3' "$CODE" 'y' '' '0' '0'
 expect checkin.out 'Checked in successfully'
 
 echo "4/12 Duplicate check-in blocked"
-run duplicate.out '1' '1' 'admin' 'admin123' '' '0' '5' '3' "$CODE" '' '0' '0'
+run duplicate.out '1' '1' 'admin' 'admin123' '' '0' '4' '3' "$CODE" '' '0' '0'
 expect duplicate.out 'Already checked in'
 
 echo "5/12 Unread notification on login"
@@ -67,7 +67,7 @@ fi
 grep -Fq -- "$CODE" eventpro_tickets_user1.txt
 
 echo "8/12 Admin sales/order report export"
-run sales.out '1' '1' 'admin' 'admin123' '' '0' '5' '4' '0' '' '' '' '' 'y' '' '0' '0'
+run sales.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' 'y' '' '0' '0'
 expect sales.out 'SALES / ORDER REPORT'
 expect sales.out 'Report saved'
 if [[ ! -f eventpro_sales_report.txt ]]; then
@@ -84,12 +84,12 @@ run newlogin.out '1' '1' 'user1' 'pass456' '' '0' '0'
 expect newlogin.out 'Welcome, user1'
 
 echo "11/12 Admin edit locked for a booked event"
-run lockedit.out '1' '1' 'admin' 'admin123' '' '0' '5' '7' '1' '' '' '' '' '' '0' '0'
+run lockedit.out '1' '1' 'admin' 'admin123' '' '0' '4' '7' '1' '' '' '' '' '' '0' '0'
 expect lockedit.out 'Price and seat count are locked'
 expect lockedit.out 'No changes made'
 
 echo "12/12 Admin edits an empty event and saves it"
-run edit.out '1' '1' 'admin' 'admin123' '' '0' '5' '7' '2' '' '' '' '2026-05-20' '1500' '12' 'y' '' '0' '0'
+run edit.out '1' '1' 'admin' 'admin123' '' '0' '4' '7' '2' '' '' '' '2026-05-20' '1500' '12' 'y' '' '0' '0'
 expect edit.out 'Event 2 updated'
 expect edit.out '3 field(s) changed'
 if ! grep -Fq -- 'EVENT|2|Tech Summit|Skylight Hotel|Conference|2026-05-20|1500.00|12|0' eventpro_events.txt; then

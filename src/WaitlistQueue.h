@@ -4,31 +4,53 @@
 #include <string>
 #include <vector>
 
-struct WaitlistNode {
+struct WaitNode {
     std::string username;
-    WaitlistNode* next;
+    WaitNode* next;
 };
 
 class WaitlistQueue {
 private:
-    WaitlistNode* front;
-    WaitlistNode* rear;
+    WaitNode* front;
+    WaitNode* rear;
     int count;
 
 public:
-    WaitlistQueue() : front(nullptr), rear(nullptr), count(0) {}
+    WaitlistQueue() {
+        front = NULL;
+        rear = NULL;
+        count = 0;
+    }
 
     ~WaitlistQueue() {
         clear();
     }
 
-    WaitlistQueue(const WaitlistQueue&) = delete;
-    WaitlistQueue& operator=(const WaitlistQueue&) = delete;
+    bool isEmpty() const {
+        return (front == NULL);
+    }
 
-    bool enqueue(const std::string& username) {
-        if (username.empty() || contains(username)) return false;
-        WaitlistNode* newNode = new WaitlistNode{username, nullptr};
-        if (rear == nullptr) {
+    int size() const {
+        return count;
+    }
+
+    bool contains(std::string username) const {
+        WaitNode* temp = front;
+        while (temp != NULL) {
+            if (temp->username == username) return true;
+            temp = temp->next;
+        }
+        return false;
+    }
+
+    bool enqueue(std::string username) {
+        if (username == "" || contains(username)) return false;
+
+        WaitNode* newNode = new WaitNode;
+        newNode->username = username;
+        newNode->next = NULL;
+
+        if (rear == NULL) {
             front = newNode;
             rear = newNode;
         } else {
@@ -40,47 +62,40 @@ public:
     }
 
     std::string dequeue() {
-        if (front == nullptr) return "";
-        WaitlistNode* oldFront = front;
-        std::string username = oldFront->username;
+        if (isEmpty()) return "";
+
+        WaitNode* temp = front;
+        std::string name = temp->username;
         front = front->next;
-        if (front == nullptr) rear = nullptr;
-        delete oldFront;
+        if (front == NULL) rear = NULL;
+        delete temp;
         count--;
-        return username;
+        return name;
     }
 
     std::string peek() const {
-        if (front == nullptr) return "";
+        if (isEmpty()) return "";
         return front->username;
     }
 
-    bool isEmpty() const { return front == nullptr; }
-
-    int size() const { return count; }
-
-    bool contains(const std::string& username) const {
-        for (WaitlistNode* current = front; current != nullptr; current = current->next) {
-            if (current->username == username) return true;
-        }
-        return false;
-    }
-
-    int positionOf(const std::string& username) const {
-        int position = 1;
-        for (WaitlistNode* current = front; current != nullptr; current = current->next) {
-            if (current->username == username) return position;
-            position++;
+    int positionOf(std::string username) const {
+        int pos = 1;
+        WaitNode* temp = front;
+        while (temp != NULL) {
+            if (temp->username == username) return pos;
+            temp = temp->next;
+            pos++;
         }
         return 0;
     }
 
-    bool removeUser(const std::string& username) {
-        WaitlistNode* current = front;
-        WaitlistNode* previous = nullptr;
-        while (current != nullptr) {
+    bool removeUser(std::string username) {
+        WaitNode* current = front;
+        WaitNode* previous = NULL;
+
+        while (current != NULL) {
             if (current->username == username) {
-                if (previous == nullptr) front = current->next;
+                if (previous == NULL) front = current->next;
                 else previous->next = current->next;
                 if (current == rear) rear = previous;
                 delete current;
@@ -95,19 +110,21 @@ public:
 
     std::vector<std::string> toVector() const {
         std::vector<std::string> people;
-        for (WaitlistNode* current = front; current != nullptr; current = current->next) {
-            people.push_back(current->username);
+        WaitNode* temp = front;
+        while (temp != NULL) {
+            people.push_back(temp->username);
+            temp = temp->next;
         }
         return people;
     }
 
     void clear() {
-        while (front != nullptr) {
-            WaitlistNode* nextNode = front->next;
-            delete front;
-            front = nextNode;
+        while (front != NULL) {
+            WaitNode* temp = front;
+            front = front->next;
+            delete temp;
         }
-        rear = nullptr;
+        rear = NULL;
         count = 0;
     }
 };

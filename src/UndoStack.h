@@ -5,10 +5,10 @@
 #include <vector>
 
 struct CancelRecord {
-    int eventId = 0;
-    int seatNumber = 0;
+    int eventId;
+    int seatNumber;
     std::string username;
-    double refundAmount = 0.0;
+    double refundAmount;
 };
 
 struct UndoNode {
@@ -18,61 +18,71 @@ struct UndoNode {
 
 class UndoStack {
 private:
-    UndoNode* top;
+    UndoNode* topPtr;
     int count;
 
 public:
-    UndoStack() : top(nullptr), count(0) {}
+    UndoStack() {
+        topPtr = NULL;
+        count = 0;
+    }
 
     ~UndoStack() {
         clear();
     }
 
-    UndoStack(const UndoStack&) = delete;
-    UndoStack& operator=(const UndoStack&) = delete;
+    bool isEmpty() const {
+        return (topPtr == NULL);
+    }
 
-    void push(const CancelRecord& record) {
-        UndoNode* newNode = new UndoNode{record, top};
-        top = newNode;
+    int size() const {
+        return count;
+    }
+
+    void push(CancelRecord rec) {
+        UndoNode* newNode = new UndoNode;
+        newNode->record = rec;
+        newNode->next = topPtr;
+        topPtr = newNode;
         count++;
     }
 
     bool pop(CancelRecord& output) {
-        if (top == nullptr) return false;
-        UndoNode* oldTop = top;
-        output = oldTop->record;
-        top = top->next;
-        delete oldTop;
+        if (isEmpty()) return false;
+
+        UndoNode* temp = topPtr;
+        output = temp->record;
+        topPtr = topPtr->next;
+        delete temp;
         count--;
         return true;
     }
 
     bool peek(CancelRecord& output) const {
-        if (top == nullptr) return false;
-        output = top->record;
+        if (isEmpty()) return false;
+        output = topPtr->record;
         return true;
     }
 
-    bool isEmpty() const { return top == nullptr; }
-
-    int size() const { return count; }
-
     std::vector<CancelRecord> toVector() const {
         std::vector<CancelRecord> history;
-        for (UndoNode* current = top; current != nullptr; current = current->next) {
-            history.push_back(current->record);
+        UndoNode* temp = topPtr;
+        while (temp != NULL) {
+            history.push_back(temp->record);
+            temp = temp->next;
         }
         return history;
     }
 
     int removeEventRecords(int eventId) {
         int removed = 0;
-        UndoNode* current = top;
-        UndoNode* previous = nullptr;
-        while (current != nullptr) {
+        UndoNode* current = topPtr;
+        UndoNode* previous = NULL;
+
+        while (current != NULL) {
             UndoNode* nextNode = current->next;
             if (current->record.eventId == eventId) {
-                if (previous == nullptr) top = nextNode;
+                if (previous == NULL) topPtr = nextNode;
                 else previous->next = nextNode;
                 delete current;
                 count--;
@@ -86,10 +96,10 @@ public:
     }
 
     void clear() {
-        while (top != nullptr) {
-            UndoNode* nextNode = top->next;
-            delete top;
-            top = nextNode;
+        while (topPtr != NULL) {
+            UndoNode* temp = topPtr;
+            topPtr = topPtr->next;
+            delete temp;
         }
         count = 0;
     }
