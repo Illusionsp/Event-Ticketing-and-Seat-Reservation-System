@@ -1322,57 +1322,6 @@ private:
         }
     }
 
-    static std::vector<int> makeRandomNumbers(int count) {
-        std::mt19937 generator(42);
-        std::uniform_int_distribution<int> distribution(1, 100000);
-        std::vector<int> numbers;
-        for (int index = 0; index < count; index++) numbers.push_back(distribution(generator));
-        return numbers;
-    }
-
-    static void benchmarkOne(const std::string& name, const std::string& complexity,
-                             const std::vector<int>& original, void (*sortFunction)(std::vector<int>&)) {
-        std::vector<int> data = original;
-        std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
-        sortFunction(data);
-        std::chrono::steady_clock::time_point endTime = std::chrono::steady_clock::now();
-        double milliseconds = std::chrono::duration<double, std::milli>(endTime - startTime).count();
-        std::ostringstream timeText;
-        timeText << std::fixed << std::setprecision(3) << milliseconds << " ms";
-        std::string check = Sorting::isSorted(data) ? green("yes") : red("NO");
-        std::cout << "  " << padRight(name, 18) << padRight(complexity, 22) << padRight(timeText.str(), 16)
-                  << check << "\n";
-    }
-
-    static void runSearchDemo(const std::vector<int>& original) {
-        int target = original[original.size() - 1];
-        std::vector<int> sortedCopy = original;
-        Sorting::mergeSort(sortedCopy);
-        int linearComparisons = 0;
-        int binaryComparisons = 0;
-        Sorting::linearSearch(original, target, linearComparisons);
-        Sorting::binarySearch(sortedCopy, target, binaryComparisons);
-        std::cout << bold("\n  Searching for ") << target << ":\n";
-        std::cout << "  Linear search (Week 4,  O(n)):     " << linearComparisons << " comparisons\n";
-        std::cout << "  Binary search (Week 13, O(log n)): " << binaryComparisons << " comparisons\n";
-    }
-
-    void runSortingBenchmark() {
-        int count = getInt("  How many random numbers? (100-10000): ", 100, 10000);
-        std::vector<int> original = makeRandomNumbers(count);
-        printLine();
-        std::cout << "  " << bold(padRight("Algorithm", 18) + padRight("Complexity", 22) +
-                                  padRight("Time", 16) + "Sorted?") << "\n";
-        printLine();
-        benchmarkOne("Bubble sort", "O(n^2)", original, Sorting::bubbleSort);
-        benchmarkOne("Insertion sort", "O(n^2)", original, Sorting::insertionSort);
-        benchmarkOne("Merge sort", "O(n log n)", original, Sorting::mergeSort);
-        benchmarkOne("Quick sort", "O(n log n) average", original, Sorting::quickSort);
-        benchmarkOne("Heap sort", "O(n log n)", original, Sorting::heapSort);
-        printLine();
-        runSearchDemo(original);
-    }
-
     void printTreeDrawing(const SeatBST& tree) const {
         std::cout << cyan("  Read it sideways: root on the LEFT, bigger seats ABOVE a node, smaller BELOW. * = booked") << "\n\n";
         std::vector<std::string> lines = tree.drawSideways();
@@ -1413,36 +1362,6 @@ private:
                 std::cout << "  " << padRight(event->name, 20) << event->ticketsSold << " sold\n";
             }
         }
-    }
-
-    static void printChain(int bucketIndex, const std::vector<std::string>& chain) {
-        std::cout << "  [" << std::setw(2) << bucketIndex << "] ";
-        if (chain.empty()) {
-            std::cout << "(empty)\n";
-            return;
-        }
-        for (const std::string& item : chain) std::cout << item << " -> ";
-        std::cout << "NULL" << (chain.size() > 1 ? yellow("   <- collision, chained") : "") << "\n";
-    }
-
-    void showHashTables() const {
-        std::ostringstream eventStats;
-        eventStats << "  " << eventTable.size() << " events, load factor " << std::fixed
-                   << std::setprecision(2) << eventTable.loadFactor() << "\n";
-        std::cout << bold("  EVENT TABLE   bucket = eventId % " + std::to_string(eventTable.getTableSize())) << "\n";
-        for (int bucket = 0; bucket < eventTable.getTableSize(); bucket++) {
-            printChain(bucket, eventTable.getBucketChain(bucket));
-        }
-        std::cout << cyan(eventStats.str());
-        std::ostringstream userStats;
-        userStats << "  " << userManager.size() << " users, load factor " << std::fixed
-                  << std::setprecision(2) << userManager.loadFactor() << "\n";
-        std::cout << "\n" << bold("  USER TABLE    bucket = djb2(username) % " + std::to_string(userManager.getTableSize())) << "\n";
-        for (int bucket = 0; bucket < userManager.getTableSize(); bucket++) {
-            printChain(bucket, userManager.getBucketChain(bucket));
-        }
-        std::cout << cyan(userStats.str());
-        std::cout << yellow("\n  Tip: keep adding events. Event ID 12 lands in the same bucket as ID 1 (12 % 11 = 1).\n");
     }
 
     void printWaitingStatus(const Event* event) const {
@@ -1825,23 +1744,9 @@ private:
         return true;
     }
 
-    void resetToSampleData() {
-        if (!getYesNo("  Delete ALL bookings and restore the sample data? (y/n): ")) return;
-        deleteAllEvents();
-        userManager.clear();
-        undoStack.clear();
-        orders.clear();
-        clearCheckIns();
-        notifications.clear();
-        currentUser = "";
-        initSampleData();
-        autoSave();
-        std::cout << green("  Sample data restored. You were logged out.\n");
-    }
-
     void loadAllData() {
         if (!tryLoadFiles()) {
-            std::cout << red("  Could not load: the files are missing or damaged. Save first (Main > Tools > Save Data).\n");
+            std::cout << red("  Could not load: the files are missing or damaged.\n");
             return;
         }
         std::cout << green("  Loaded " + std::to_string(userManager.size()) + " user(s), " +
@@ -2058,25 +1963,6 @@ private:
         }
     }
 
-    void toolsMenu() {
-        while (true) {
-            int choice = chooseOption("Main > Tools",
-                {{"Sorting benchmark", "Time 5 sorting algorithms"},
-                 {"Hash table viewer", "See buckets and chains"},
-                 {"Save data", "Write the data files now"},
-                 {"Load data", "Reload the data files"},
-                 {"Reset sample data", "Start again from scratch"}}, "Back to main menu",
-                "Data is also saved automatically after every change.");
-            if (choice == 0) return;
-            if (choice == 1) runSortingBenchmark();
-            else if (choice == 2) showHashTables();
-            else if (choice == 3) saveAllData();
-            else if (choice == 4) loadAllData();
-            else resetToSampleData();
-            pause();
-        }
-    }
-
     void handleMainChoice(int choice) {
         switch (choice) {
             case 1: accountMenu(); break;
@@ -2084,7 +1970,6 @@ private:
             case 3: bookingMenu(); break;
             case 4: navigateVenue(); pause(); break;
             case 5: adminMenu(); break;
-            case 6: toolsMenu(); break;
             default: break;
         }
     }
@@ -2099,8 +1984,7 @@ private:
                  {"Browse events", "Search, sort, see the seats", ""},
                  {"My bookings", "Book, tickets, orders, alerts", needLogin},
                  {"Venue navigation", "Find your way inside the venue", ""},
-                 {"Admin panel", "Events, check-in, sales reports", needAdmin},
-                 {"Tools", "Benchmark, hash view, save/load", ""}}, "Exit", hint);
+                 {"Admin panel", "Events, check-in, sales reports", needAdmin}}, "Exit", hint);
             if (choice == 0) return;
             handleMainChoice(choice);
         }
@@ -2122,8 +2006,7 @@ public:
     void run() {
         try {
             if (loadedAtStart) {
-                std::cout << cyan("\n  Saved data from your last session was loaded "
-                                  "(Main > Tools > Reset restores the sample data).\n");
+                std::cout << cyan("\n  Saved data from your last session was loaded.\n");
             }
             mainMenuLoop();
             std::cout << green("  Goodbye! Thank you for using EventPro.\n");

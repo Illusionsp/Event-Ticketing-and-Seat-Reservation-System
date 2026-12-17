@@ -10,7 +10,7 @@ Payment methods: 1 Telebirr, 2 CBE Birr, 3 Bank card, 0 cancel.
 
 | # | Path | Input | Expected result |
 |---|------|-------|-----------------|
-| 1 | `6 > 5` | `y` | Sample data restored (always start here) |
+| 1 | `6 > 3` | `y` | Sample data restored (always start here) |
 | 2 | `2 > 1` | - | Both events listed, plus hash table stats |
 | 3 | `3` | - | "Please log in or register first" (guests cannot book) |
 | 4 | main menu | `abc`, empty Enter, `99`, `-5`, `12abc` | Each shows "Please enter a whole number from 0 to 6", no crash |

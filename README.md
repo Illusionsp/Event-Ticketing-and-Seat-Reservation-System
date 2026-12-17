@@ -37,7 +37,7 @@ Tech Summit (Skylight Hotel, 2026-03-10, 1200 ETB, 10 seats).
 
 ## 2. What the menu looks like
 
-The menu is **nested**: 6 groups on the main page, each opening a short submenu with `0` to go back.
+The menu is **nested**: 5 groups on the main page, each opening a short submenu with `0` to go back.
 Locked options show what you need (`[login]`, `[admin]`).
 
 ```
@@ -53,7 +53,6 @@ Locked options show what you need (`[login]`, `[admin]`).
   | [3] My bookings         Book, tickets, orders, alerts  [login] |
   | [4] Venue navigation    Find your way inside the venue         |
   | [5] Admin panel         Events, edit, check-in, sales  [admin] |
-  | [6] Tools               Benchmark, hash view, save/load        |
   +----------------------------------------------------------------+
   | [0] Exit                                                       |
   | Demo accounts: admin/admin123  vip1/vip123  user1/pass123      |
@@ -67,7 +66,6 @@ Main
  3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Export tickets | Notifications | My waitlists
  4. Venue navigation  (runs directly)
  5. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling | Edit event
- 6. Tools             -> Sorting benchmark | Hash table viewer | Save data | Load data | Reset sample data
  0. Exit
 ```
 
@@ -100,10 +98,8 @@ Main
 | Feature | What it shows |
 |---------|---------------|
 | Seat tree | The seat BST drawn sideways with pre-, in- and post-order lists and its height |
-| Hash table viewer | Every bucket and its linked-list chain; register a user named `abebe` to see a collision with `user1` |
 | Sort events | Your own stable merge sort on real events (by price, date, name or tickets sold) |
 | Enhanced search | Linear scan with keyword, category, date, price, availability filters and optional stable sort |
-| Sorting benchmark | Bubble, insertion, merge, quick and heap sort timed on the same data, plus linear vs binary search |
 
 ---
 
@@ -163,7 +159,7 @@ Data files are created in the folder you run the program from: `eventpro_users.t
 
 ## 6. How to prepare for the presentation
 
-1. Run **Tools > Reset sample data** (`6 > 5`) so you start from the sample data.
+1. Run **Tools > Reset sample data** (`6 > 3`) so you start from the sample data.
 2. Follow `docs/TEST_SCRIPT.md` two or three times until you can do it without looking.
 3. Learn `docs/VIVA_CHEAT_SHEET.md`: for each feature, the data structure, the complexity and one edge case.
 4. Read `docs/ARCHITECTURE.md` so you can explain why each module exists and who owns the memory.
