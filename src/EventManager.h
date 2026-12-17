@@ -1327,7 +1327,7 @@ private:
         }
     }
 
-    void myTicketsFlow() const {
+    void myTicketsFlow() {
         if (!requireLogin()) return;
         double totalPaid = 0.0;
         int ticketCount = 0;
@@ -1348,11 +1348,13 @@ private:
                 totalPaid += subtotal;
                 ticketCount += static_cast<int>(mySeats.size());
             }
-            printWaitingStatus(event);
         }
         printLine();
         if (ticketCount == 0) std::cout << yellow("  You have no tickets yet.\n");
         std::cout << bold("  " + std::to_string(ticketCount) + " ticket(s), total paid " + formatMoney(totalPaid)) << "\n";
+        if (ticketCount > 0 && getYesNo("  Save these tickets to a file? (y/n): ")) {
+            exportTicketsFlow();
+        }
     }
 
     void exportTicketsFlow() const {
@@ -1851,18 +1853,14 @@ private:
             int choice = chooseOption("Main > Browse Events",
                 {{"List all events", "Every event and its free seats"},
                  {"Search / filter", "Name, category, date, price, free seats, sort"},
-                 {"By category", "Concerts, conferences, ..."},
-                 {"By date range", "Events between two dates"},
                  {"Sort events", "Merge sort by price, date, name"},
                  {"Seat grid", "Free, taken and your seats"},
                  {"Seat tree", "The seat BST and its traversals"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) listEvents();
             else if (choice == 2) searchEventsFlow();
-            else if (choice == 3) browseByCategory();
-            else if (choice == 4) dateRangeFlow();
-            else if (choice == 5) sortEventsFlow();
-            else if (choice == 6) showVisualGrid();
+            else if (choice == 3) sortEventsFlow();
+            else if (choice == 4) showVisualGrid();
             else showSeatTree();
             pause();
         }
@@ -1879,9 +1877,8 @@ private:
                  {"Book multiple", "Several seats, all or nothing"},
                  {"Cancel a ticket", "Get a refund for a seat"},
                  {"Undo last cancel", "Take back your last cancel"},
-                 {"My tickets", "Your seats, codes, total paid"},
+                 {"My tickets", "Your seats, codes, total paid, save to file"},
                  {"Order history", "Receipts: purchases/cancels/refunds"},
-                 {"Export tickets", "Save your tickets to a text file"},
                  {"Notifications", "Read messages and alerts"},
                  {"My waitlists", "See or leave a waiting line"}}, "Back to main menu");
             if (choice == 0) return;
@@ -1891,8 +1888,7 @@ private:
             else if (choice == 4) undoFlow();
             else if (choice == 5) myTicketsFlow();
             else if (choice == 6) orderHistoryFlow();
-            else if (choice == 7) exportTicketsFlow();
-            else if (choice == 8) notificationsFlow();
+            else if (choice == 7) notificationsFlow();
             else myWaitlistFlow();
             pause();
         }

@@ -58,7 +58,7 @@ expect history.out 'Order / booking history'
 expect history.out 'ORD-'
 
 echo "7/12 Export tickets"
-run export.out '1' '1' 'user1' 'pass123' '' '0' '3' '7' '' '0' '0'
+run export.out '1' '1' 'user1' 'pass123' '' '0' '3' '5' 'y' '' '0' '0'
 expect export.out 'Saved '
 if [[ ! -f eventpro_tickets_user1.txt ]]; then
     echo "FAIL: ticket export file missing"

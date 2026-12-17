@@ -61,8 +61,8 @@ Locked options show what you need (`[login]`, `[admin]`).
 ```
 Main
  1. Account           -> Login | Register | Change password | Logout
- 2. Browse events     -> List all | Search/filter | By category | By date range | Sort events | Seat grid | Seat tree
- 3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Export tickets | Notifications | My waitlists
+ 2. Browse events     -> List all | Search/filter | Sort events | Seat grid | Seat tree
+ 3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Notifications | My waitlists
  4. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling | Edit event
  0. Exit
 ```
@@ -83,8 +83,7 @@ Main
 | Cancel with refund | Refund uses the seat's real price; the next person in line gets the seat automatically (VIPs first) |
 | Undo last cancel | Restores your most recent cancellation if the seat is still free |
 | Waitlists | Sold-out events have a first-come-first-served waitlist and a VIP priority queue; you can see your place and leave |
-| My tickets | Your seats in every event, tier, ticket codes, `USED` status and the total you paid |
-| Export tickets | Save your current e-tickets to `eventpro_tickets_<username>.txt` |
+| My tickets | Your seats in every event, tier, ticket codes, `USED` status, total paid, and save to `eventpro_tickets_<username>.txt` |
 | Order history | Purchases, refunds and waitlist assignments with booking IDs, ticket codes, timestamps and net paid |
 | Notifications | Unread alerts are shown on login; full inbox under My bookings |
 | Auto-save | Every change is saved automatically; the program resumes where you stopped |
