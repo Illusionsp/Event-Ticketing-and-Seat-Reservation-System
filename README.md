@@ -61,7 +61,7 @@ Locked options show what you need (`[login]`, `[admin]`).
 ```
 Main
  1. Account           -> Login | Register | Change password | Logout
- 2. Browse events     -> List all | Search/filter | Sort events | Seat grid | Seat tree
+ 2. Browse events     -> List all | Search/filter | Sort events | Seat grid
  3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Notifications | My waitlists
  4. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling | Edit event
  0. Exit
@@ -93,7 +93,6 @@ Main
 ### For learning (making the data structures visible)
 | Feature | What it shows |
 |---------|---------------|
-| Seat tree | The seat BST drawn sideways with pre-, in- and post-order lists and its height |
 | Sort events | Merge sort on real events (by price, date, name or tickets sold) |
 | Enhanced search | Linear scan with keyword, category, date, price, availability filters and optional stable sort |
 

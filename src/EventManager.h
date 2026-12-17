@@ -1854,14 +1854,12 @@ private:
                 {{"List all events", "Every event and its free seats"},
                  {"Search / filter", "Name, category, date, price, free seats, sort"},
                  {"Sort events", "Merge sort by price, date, name"},
-                 {"Seat grid", "Free, taken and your seats"},
-                 {"Seat tree", "The seat BST and its traversals"}}, "Back to main menu");
+                 {"Seat grid", "Free, taken and your seats"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) listEvents();
             else if (choice == 2) searchEventsFlow();
             else if (choice == 3) sortEventsFlow();
-            else if (choice == 4) showVisualGrid();
-            else showSeatTree();
+            else showVisualGrid();
             pause();
         }
     }
