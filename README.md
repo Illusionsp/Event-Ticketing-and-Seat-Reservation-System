@@ -83,10 +83,10 @@ Main
 | Cancel with refund | Refund uses the seat's real price; the next person in line gets the seat automatically (VIPs first) |
 | Undo last cancel | Restores your most recent cancellation if the seat is still free |
 | Waitlists | Sold-out events have a first-come-first-served waitlist and a VIP priority queue; you can see your place and leave |
-| My tickets | Your seats in every event, tier, ticket codes, `USED` status, total paid, and save to `eventpro_tickets_<username>.txt` |
+| My tickets | Your seats in every event, tier, ticket codes, `USED` status, and the total you paid |
 | Order history | Purchases, refunds and waitlist assignments with booking IDs, ticket codes, timestamps and net paid |
 | Auto-save | Every change is saved automatically; the program resumes where you stopped |
-| Admin tools | Add/cancel events, check in tickets, filter/export sales orders, top-selling ranking |
+| Admin tools | Add/cancel events, check in tickets, filter sales orders, top-selling ranking |
 
 ### For learning (making the data structures visible)
 | Feature | What it shows |
@@ -135,12 +135,11 @@ Event Ticketing and Seat Reservation System/
 |   |-- UserManager.h          hash table of users
 |   `-- Sorting.h              merge sort for events
 `-- tests/
-    `-- run_smoke_test.sh      build + 10 flow checks (Linux/macOS)
+    `-- run_smoke_test.sh      build + 9 flow checks (Linux/macOS)
 ```
 
 Data files are created in the folder you run the program from: `eventpro_users.txt`,
 `eventpro_events.txt`, `eventpro_orders.txt`, `eventpro_checkins.txt` and
-Tickets/reports can also be exported to text files.
 
 ---
 

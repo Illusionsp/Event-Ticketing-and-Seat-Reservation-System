@@ -58,7 +58,6 @@ protected:
     static constexpr const char* EVENTS_FILE = "eventpro_events.txt";
     static constexpr const char* ORDERS_FILE = "eventpro_orders.txt";
     static constexpr const char* CHECKINS_FILE = "eventpro_checkins.txt";
-    static constexpr const char* SALES_REPORT_FILE = "eventpro_sales_report.txt";
     static const int MAX_SEATS = 200;
     bool loadedAtStart = false;
 

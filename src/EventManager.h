@@ -528,23 +528,6 @@ private:
                           ", refunds " + formatMoney(refunds) + ", net " + formatMoney(net) +
                           ", checked-in " + std::to_string(checkedIn)) << "\n";
 
-        if (getYesNo("  Export this report to " + std::string(SALES_REPORT_FILE) + "? (y/n): ")) {
-            std::ofstream file(SALES_REPORT_FILE);
-            if (!file) {
-                std::cout << red("  Could not write the report file.\n");
-                return;
-            }
-            file << "EVENTPRO SALES / ORDER REPORT\nGenerated: " << nowTime() << "\n\n";
-            for (const OrderRecord* record : selected) {
-                file << record->time << " | " << record->bookingId << " | " << record->user << " | "
-                     << record->action << " | " << record->eventName << " | seat "
-                     << record->seatNumber << " (" << record->tier << ") | "
-                     << formatMoney(record->amount) << " | " << record->ticketCode << "\n";
-            }
-            file << "\nSales: " << formatMoney(sales) << "\nRefunds: " << formatMoney(refunds)
-                 << "\nNet: " << formatMoney(net) << "\nChecked-in: " << checkedIn << "\n";
-            std::cout << green("  Report saved to " + std::string(SALES_REPORT_FILE) + ".\n");
-        }
     }
 
     void showTopSelling() const {
@@ -620,39 +603,8 @@ private:
         printLine();
         if (ticketCount == 0) std::cout << yellow("  You have no tickets yet.\n");
         std::cout << bold("  " + std::to_string(ticketCount) + " ticket(s), total paid " + formatMoney(totalPaid)) << "\n";
-        if (ticketCount > 0 && getYesNo("  Save these tickets to a file? (y/n): ")) {
-            exportTicketsFlow();
-        }
     }
 
-    void exportTicketsFlow() const {
-        if (!requireLogin()) return;
-        std::string filename = "eventpro_tickets_" + currentUser + ".txt";
-        std::ofstream file(filename);
-        if (!file) {
-            std::cout << red("  Could not write " + filename + ".\n");
-            return;
-        }
-        file << "EVENTPRO E-TICKETS FOR " << currentUser << "\n";
-        file << "Exported: " << nowTime() << "\n\n";
-        int count = 0;
-        for (const Event* event : eventTable.getAllEvents()) {
-            for (int seatNumber : event->seats->getSeatsOwnedBy(currentUser)) {
-                std::string code = ticketRef(event, seatNumber, currentUser);
-                file << "Event    : " << event->name << "\n"
-                     << "Date     : " << event->date << "\n"
-                     << "Venue    : " << event->venue << "\n"
-                     << "Seat     : " << seatNumber << " (" << tierName(event, seatNumber) << ")\n"
-                     << "Price    : " << formatMoney(seatPrice(event, seatNumber)) << "\n"
-                     << "Holder   : " << currentUser << "\n"
-                     << "Code     : " << code << "\n"
-                     << "Status   : " << (isTicketCheckedIn(code) ? "USED" : "VALID") << "\n\n";
-                count++;
-            }
-        }
-        if (count == 0) file << "No tickets yet.\n";
-        std::cout << green("  Saved " + std::to_string(count) + " ticket(s) to " + filename + ".\n");
-    }
 
     void myWaitlistFlow() {
         if (!requireLogin()) return;
@@ -809,7 +761,7 @@ private:
                 {{"Add event", "Create a new event"},
                  {"Cancel event", "Cancel it and refund everyone"},
                  {"Ticket check-in", "Verify a code and mark it used"},
-                 {"Sales/order report", "Filter orders and export a report"},
+                 {"Sales/order report", "Filter and view orders"},
                  {"Top-selling events", "Ranking by tickets sold"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) adminAddEvent();

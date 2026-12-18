@@ -52,34 +52,20 @@ run history.out '1' '1' 'user1' 'pass123' '' '0' '3' '6' '' '0' '0'
 expect history.out 'Order / booking history'
 expect history.out 'ORD-'
 
-echo "6/12 Export tickets"
-run export.out '1' '1' 'user1' 'pass123' '' '0' '3' '5' 'y' '' '0' '0'
-expect export.out 'Saved '
-if [[ ! -f eventpro_tickets_user1.txt ]]; then
-    echo "FAIL: ticket export file missing"
-    exit 1
-fi
-grep -Fq -- "$CODE" eventpro_tickets_user1.txt
-
-echo "7/12 Admin sales/order report export"
-run sales.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' 'y' '' '0' '0'
+echo "6/12 Admin sales/order report"
+run sales.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' '' '0' '0'
 expect sales.out 'SALES / ORDER REPORT'
-expect sales.out 'Report saved'
-if [[ ! -f eventpro_sales_report.txt ]]; then
-    echo "FAIL: sales report file missing"
-    exit 1
-fi
 
-echo "8/12 Change password"
+echo "7/12 Change password"
 run password.out '1' '1' 'user1' 'pass123' '' '0' '1' '3' 'pass123' 'pass456' 'pass456' '' '0' '0'
 expect password.out 'Password changed'
 
-echo "9/12 Login with new password"
+echo "8/12 Login with new password"
 run newlogin.out '1' '1' 'user1' 'pass456' '' '0' '0'
 expect newlogin.out 'Welcome, user1'
 
-echo "10/12 Sales report still works after password change"
-run sales2.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' 'n' '' '0' '0'
+echo "9/12 Sales report still works after password change"
+run sales2.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' '' '0' '0'
 expect sales2.out 'SALES / ORDER REPORT'
 
-echo "PASS: all 10 smoke checks succeeded"
+echo "PASS: all 9 smoke checks succeeded"
