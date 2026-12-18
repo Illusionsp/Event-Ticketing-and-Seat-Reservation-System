@@ -4,7 +4,7 @@
 CXX      = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra
 
-EventPro: src/main.cpp src/*.h
+EventPro: src/main.cpp src/app/*.h src/dsa/*.h
 	$(CXX) $(CXXFLAGS) -o EventPro src/main.cpp
 
 run: EventPro
