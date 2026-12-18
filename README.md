@@ -125,8 +125,10 @@ Event Ticketing and Seat Reservation System/
 |-- build.bat                  build and run on Windows (MinGW)
 |-- src/                       source files
 |   |-- main.cpp               entry point
-|   |-- EventManager.h         menus and feature flows
-|   |-- EventManagerBase.h     shared data, helpers, and file I/O
+|   |-- EventManager.h         coordinator (run / startup)
+|   |-- Menus.h                menu screens and feature flows
+|   |-- Persistence.h          save/load data files
+|   |-- UiHelpers.h            shared state, input, formatting, helpers
 |   |-- EventHashTable.h       hash table of events (also defines the Event record)
 |   |-- SeatBST.h              binary search tree of seats
 |   |-- WaitlistQueue.h        FIFO queue
