@@ -14,13 +14,13 @@
 #include <utility>
 #include <cctype>
 
-#include "EventHashTable.h"
-#include "SeatBST.h"
-#include "WaitlistQueue.h"
-#include "VIPQueue.h"
-#include "UndoStack.h"
-#include "UserManager.h"
-#include "Sorting.h"
+#include "../dsa/EventHashTable.h"
+#include "../dsa/SeatBST.h"
+#include "../dsa/WaitlistQueue.h"
+#include "../dsa/VIPQueue.h"
+#include "../dsa/UndoStack.h"
+#include "../dsa/UserManager.h"
+#include "../dsa/Sorting.h"
 
 struct InputClosedException {};
 

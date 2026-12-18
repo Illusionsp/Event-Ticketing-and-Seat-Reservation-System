@@ -123,19 +123,21 @@ Event Ticketing and Seat Reservation System/
 |-- Makefile                   make / make run / make clean
 |-- build.sh                   build and run on Linux / macOS
 |-- build.bat                  build and run on Windows (MinGW)
-|-- src/                       source files
+|-- src/
 |   |-- main.cpp               entry point
-|   |-- EventManager.h         coordinator (run / startup)
-|   |-- Menus.h                menu screens and feature flows
-|   |-- Persistence.h          save/load data files
-|   |-- UiHelpers.h            shared state, input, formatting, helpers
-|   |-- EventHashTable.h       hash table of events (also defines the Event record)
-|   |-- SeatBST.h              binary search tree of seats
-|   |-- WaitlistQueue.h        FIFO queue
-|   |-- VIPQueue.h             priority queue (heap)
-|   |-- UndoStack.h            stack
-|   |-- UserManager.h          hash table of users
-|   `-- Sorting.h              merge sort for events
+|   |-- app/                   app/UI code
+|   |   |-- EventManager.h     coordinator (run / startup)
+|   |   |-- Menus.h            menu screens and feature flows
+|   |   |-- Persistence.h      save/load data files
+|   |   `-- UiHelpers.h        shared state, input, formatting, helpers
+|   `-- dsa/                   data structure implementations (one per file)
+|       |-- EventHashTable.h   hash table of events (also defines the Event record)
+|       |-- SeatBST.h          binary search tree of seats
+|       |-- WaitlistQueue.h    FIFO queue
+|       |-- VIPQueue.h         priority queue (heap)
+|       |-- UndoStack.h        stack
+|       |-- UserManager.h      hash table of users
+|       `-- Sorting.h          merge sort for events
 `-- tests/
     `-- run_smoke_test.sh      build + 9 flow checks (Linux/macOS)
 ```
