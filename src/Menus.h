@@ -201,35 +201,13 @@ protected:
         std::string keyword = getLine("  Keyword (name/venue/category, blank = any): ");
         std::string category = getLine("  Category (blank = any): ");
         std::string fromDate = getLine("  From date YYYY-MM-DD (blank = any): ");
-        if (!fromDate.empty() && !isValidDate(fromDate)) {
-            std::cout << red("  Invalid from-date. Use YYYY-MM-DD.\n");
-            return;
-        }
         std::string toDate = getLine("  To date   YYYY-MM-DD (blank = any): ");
-        if (!toDate.empty() && !isValidDate(toDate)) {
-            std::cout << red("  Invalid to-date. Use YYYY-MM-DD.\n");
-            return;
-        }
-        if (!fromDate.empty() && !toDate.empty() && fromDate > toDate) {
-            std::string tmp = fromDate; fromDate = toDate; toDate = tmp;
-            std::cout << yellow("  The dates were in reverse order, so they were swapped.\n");
-        }
         std::string minText = getLine("  Min price ETB (blank = any): ");
         std::string maxText = getLine("  Max price ETB (blank = any): ");
         double minPrice = -1.0;
         double maxPrice = -1.0;
-        if (!minText.empty() && (!parseDouble(minText, minPrice) || minPrice < 0)) {
-            std::cout << red("  Invalid min price.\n");
-            return;
-        }
-        if (!maxText.empty() && (!parseDouble(maxText, maxPrice) || maxPrice < 0)) {
-            std::cout << red("  Invalid max price.\n");
-            return;
-        }
-        if (minPrice >= 0 && maxPrice >= 0 && minPrice > maxPrice) {
-            double tmp = minPrice; minPrice = maxPrice; maxPrice = tmp;
-            std::cout << yellow("  Min/max prices were swapped.\n");
-        }
+        if (!minText.empty()) parseDouble(minText, minPrice);
+        if (!maxText.empty()) parseDouble(maxText, maxPrice);
         bool availableOnly = getYesNo("  Only events with free seats? (y/n): ");
         std::cout << "  Sort results: 0 = none, 1 = price, 2 = date, 3 = name\n";
         int sortChoice = getInt("  Sort by (0-3): ", 0, 3);
@@ -253,10 +231,9 @@ protected:
         if (sortChoice > 0) {
             const EventSortKey keys[3] = {EventSortKey::Price, EventSortKey::Date, EventSortKey::Name};
             Sorting::mergeSortEvents(matches, keys[sortChoice - 1]);
-            std::cout << cyan("  Sorted with stable merge sort.\n");
         }
 
-        std::cout << cyan("  " + std::to_string(matches.size()) + " event(s) matched (linear search over events).\n");
+        std::cout << cyan("  " + std::to_string(matches.size()) + " event(s) matched.\n");
         printEventTable(matches);
     }
 
@@ -551,19 +528,7 @@ protected:
         if (actionFilter == "REFUND") actionFilter = "CANCEL";
         if (actionFilter == "ASSIGN") actionFilter = "WAITLIST_ASSIGN";
         std::string fromDate = getLine("  From date YYYY-MM-DD (blank = any): ");
-        if (!fromDate.empty() && !isValidDate(fromDate)) {
-            std::cout << red("  Invalid from-date. Use YYYY-MM-DD.\n");
-            return;
-        }
         std::string toDate = getLine("  To date   YYYY-MM-DD (blank = any): ");
-        if (!toDate.empty() && !isValidDate(toDate)) {
-            std::cout << red("  Invalid to-date. Use YYYY-MM-DD.\n");
-            return;
-        }
-        if (!fromDate.empty() && !toDate.empty() && fromDate > toDate) {
-            std::string tmp = fromDate; fromDate = toDate; toDate = tmp;
-            std::cout << yellow("  Dates were swapped.\n");
-        }
 
         std::vector<const OrderRecord*> selected;
         for (const OrderRecord& record : orders) {

@@ -67,21 +67,11 @@ public:
     }
 
     static bool isValidUsername(std::string username) {
-        if (username.size() < 3 || username.size() > 20) return false;
-        for (int i = 0; i < (int)username.size(); i++) {
-            char c = username[i];
-            bool ok = std::isalnum((unsigned char)c) || c == '_';
-            if (!ok) return false;
-        }
-        return true;
+        return !username.empty() && username.find('|') == std::string::npos;
     }
 
     static bool isValidPassword(std::string password) {
-        if (password.size() < 4 || password.size() > 30) return false;
-        for (int i = 0; i < (int)password.size(); i++) {
-            if (password[i] == ' ' || password[i] == '|') return false;
-        }
-        return true;
+        return !password.empty() && password.find('|') == std::string::npos;
     }
 
     int size() const { return userCount; }
