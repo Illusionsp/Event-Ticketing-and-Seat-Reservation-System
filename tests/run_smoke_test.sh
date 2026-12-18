@@ -45,60 +45,66 @@ expect_before() {
     fi
 }
 
-echo "1/8 Search by name"
-run search.out '1' '1' 'user1' 'pass123' '' '0' '2' '2' 'Rock' '' '0' '0'
+echo "1/8 Login screen comes first"
+run login.out '0'
+expect login.out 'Login / Register'
+expect login.out 'Login'
+expect login.out 'Register'
+expect_not login.out 'List all events'
+
+echo "2/8 Search by name"
+run search.out '1' 'user1' 'pass123' '' '2' 'Rock' '' '0'
 expect search.out '1 event(s) matched'
 expect search.out 'Rock Concert'
 expect_not search.out 'Tech Summit'
 
-echo "2/8 Sort by cheapest price"
-run sort.out '1' '1' 'user1' 'pass123' '' '0' '2' '3' '' '0' '0'
+echo "3/8 Sort by cheapest price"
+run sort.out '1' 'user1' 'pass123' '' '3' '' '0'
 expect sort.out 'Sorted by price (cheapest first)'
 expect_before sort.out 'Rock Concert' 'Tech Summit'
 
-echo "3/8 Book a seat and e-ticket"
-run book.out '1' '1' 'user1' 'pass123' '' '0' '3' '1' '1' '1' '1' '' '4' '4' '' '0' '0'
+echo "4/8 Book a seat and e-ticket"
+run book.out '1' 'user1' 'pass123' '' '4' '1' '1' '1' '1' '' '4' '4' '' '0' '0'
 expect book.out 'Payment of'
 expect book.out 'Ticket code'
 expect book.out 'total paid'
 
-echo "4/8 Cancel and undo"
-run undo.out '1' '1' 'user1' 'pass123' '' '0' '3' '1' '1' '1' '1' '' \
+echo "5/8 Cancel and undo"
+run undo.out '1' 'user1' 'pass123' '' '4' '1' '1' '1' '1' '' \
     '2' '1' '1' '' '3' '' '4' '' '0' '0'
 expect undo.out 'Cancelled seat'
 expect undo.out 'Undo successful'
 expect undo.out '1 ticket(s), total paid'
 
-echo "5/8 VIP priority waitlist"
-run vip.out '1' '1' 'admin' 'admin123' '' '0' \
-    '4' '1' 'Tiny' 'Hall' 'Test' '2026-04-01' '10' '1' '' '0' \
-    '1' '3' '' '1' 'user1' 'pass123' '' '0' \
-    '3' '1' '3' '1' '1' '' '0' \
-    '1' '3' '' '1' 'vip1' 'vip123' '' '0' \
-    '3' '1' '3' 'y' '' '0' \
-    '1' '3' '' '1' 'user1' 'pass123' '' '0' \
-    '3' '2' '3' '1' '' '0' \
-    '1' '3' '' '1' 'vip1' 'vip123' '' '0' \
-    '3' '4' '' '0' '0'
+echo "6/8 VIP priority waitlist"
+run vip.out '1' 'admin' 'admin123' '' \
+    '5' '1' 'Tiny' 'Hall' 'Test' '2026-04-01' '10' '1' '' '0' \
+    '6' '' '1' 'user1' 'pass123' '' \
+    '4' '1' '3' '1' '1' '' '0' \
+    '6' '' '1' 'vip1' 'vip123' '' \
+    '4' '1' '3' 'y' '' '0' \
+    '6' '' '1' 'user1' 'pass123' '' \
+    '4' '2' '3' '1' '' '0' \
+    '6' '' '1' 'vip1' 'vip123' '' \
+    '4' '4' '' '0' '0'
 expect vip.out 'VIP priority queue'
 expect vip.out "automatically given to 'vip1'"
 expect vip.out '1 ticket(s), total paid'
 
-echo "6/8 Sales/order report"
-run sales.out '1' '1' 'user1' 'pass123' '' '0' '3' '1' '1' '1' '1' '' '0' \
-    '1' '3' '' '1' 'admin' 'admin123' '' '0' \
-    '4' '3' '0' '' '' '' '' '' '0' '0'
-expect sales.out 'SALES / ORDER REPORT'
-expect sales.out 'PURCHASE'
-expect sales.out 'order(s), sales'
-
-echo "7/8 Cancel event"
-run cancel.out '1' '1' 'admin' 'admin123' '' '0' '4' '2' '2' 'y' '' '0' '0'
-expect cancel.out 'Event cancelled.'
-expect cancel.out 'Refunded 0 seat(s)'
+echo "7/8 Sales/order report and cancel event"
+run admin.out '1' 'user1' 'pass123' '' '4' '1' '1' '1' '1' '' '0' \
+    '6' '' '1' 'admin' 'admin123' '' \
+    '5' '3' '0' '' '' '' '' '' '0' \
+    '5' '2' '2' 'y' '' '0' '0'
+expect admin.out 'SALES / ORDER REPORT'
+expect admin.out 'PURCHASE'
+expect admin.out 'Event cancelled.'
+expect admin.out 'Refunded 0 seat(s)'
 
 echo "8/8 Removed features and no data files"
-run menus.out '1' '1' 'admin' 'admin123' '' '0' '1' '0' '2' '0' '3' '0' '4' '0' '0'
+run menus.out '1' 'admin' 'admin123' '' '1' '' '2' 'Rock' '' '3' '' '4' '0' '5' '0' '6' '' '0'
+expect_not menus.out 'Seat grid'
+expect_not menus.out 'Main > Account'
 expect_not menus.out 'Change password'
 expect_not menus.out 'Book multiple'
 expect_not menus.out 'Order history'

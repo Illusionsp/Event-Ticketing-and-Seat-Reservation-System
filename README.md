@@ -21,16 +21,32 @@ Sample events: Rock Concert and Tech Summit. Every run starts fresh; there is no
 
 ## Menus
 
-Account: Login, Register, Logout.
+The **Login / Register** screen is shown first:
 
-Browse events: List all events, Search by name, Sort by price (cheapest first), Seat grid.
+```text
+1) Login
+2) Register
+0) Exit
+```
+
+After login, the main menu is:
+
+```text
+1) List all events
+2) Search by name
+3) Sort by price (cheapest first)
+4) My bookings
+5) Admin panel
+6) Logout
+0) Exit
+```
 
 My bookings: Book a seat, Cancel a ticket, Undo last cancel, My tickets, My waitlists.
 
 Admin panel: Add event, Cancel event, Sales/order report.
 
-Removed: change password, multi-seat booking, order history, ticket check-in, top-selling events,
-category/date/price filters, extra sort keys, and all file save/load.
+Removed: seat grid, account submenu, file saving/loading, change password, multi-seat booking,
+order history, ticket check-in, top-selling events, category/date/price filters, and extra sort keys.
 
 ## DSA concepts
 

@@ -343,40 +343,6 @@ protected:
                            event->name + " is back with '" + lastCancel.username + "'.\n");
     }
 
-    std::string seatCell(const Event* event, int seatNumber) const {
-        SeatNode* seat = event->seats->find(seatNumber);
-        std::ostringstream cell;
-        if (seat == nullptr || !seat->isBooked) {
-            cell << "[" << std::setw(3) << seatNumber << "]";
-            return green(cell.str());
-        }
-        if (seat->bookedBy == currentUser) return yellow("[YOU]");
-        return red("[XXX]");
-    }
-
-    void showVisualGrid() {
-        Event* event = selectEvent(true);
-        if (event == nullptr) return;
-        const int SEATS_PER_ROW = 10;
-        int rowCount = (event->totalSeats + SEATS_PER_ROW - 1) / SEATS_PER_ROW;
-        std::cout << "\n  " << bold(event->name) << "  (" << event->date << ")\n";
-        std::cout << "         " << bold("[============== STAGE ==============]") << "\n\n";
-        for (int row = 0; row < rowCount; row++) {
-            std::cout << "  Row " << static_cast<char>('A' + row) << "  ";
-            for (int column = 1; column <= SEATS_PER_ROW; column++) {
-                int seatNumber = row * SEATS_PER_ROW + column;
-                if (seatNumber > event->totalSeats) break;
-                std::cout << seatCell(event, seatNumber) << " ";
-            }
-            std::cout << "\n";
-        }
-        std::cout << "\n  Legend: " << green("[ 12] free") << "  " << red("[XXX] taken") << "  "
-                  << yellow("[YOU] yours") << "\n";
-        std::cout << "  Free " << event->seats->countAvailable() << " / " << event->totalSeats
-                  << "   Waiting: " << event->waitlist->size() << " regular, "
-                  << event->vipQueue->size() << " VIP\n";
-    }
-
     void adminAddEvent() {
         if (!requireAdmin()) return;
         std::string name = getText("  Event name: ");
@@ -557,36 +523,6 @@ protected:
         currentUser = "";
     }
 
-    void accountMenu() {
-        while (true) {
-            int choice = chooseOption("Main > Account",
-                {{"Login", "Sign in with your username"},
-                 {"Register", "Create a new account"},
-                 {"Logout", "Sign out of this account"}}, "Back to main menu");
-            if (choice == 0) return;
-            if (choice == 1) loginFlow();
-            else if (choice == 2) registerFlow();
-            else logoutFlow();
-            pause();
-        }
-    }
-
-    void browseMenu() {
-        while (true) {
-            int choice = chooseOption("Main > Browse Events",
-                {{"List all events", "Every event and its free seats"},
-                 {"Search by name", "Find events by name"},
-                 {"Sort by price", "Cheapest first with merge sort"},
-                 {"Seat grid", "Free, taken and your seats"}}, "Back to main menu");
-            if (choice == 0) return;
-            if (choice == 1) listEvents();
-            else if (choice == 2) searchEventsFlow();
-            else if (choice == 3) sortEventsFlow();
-            else showVisualGrid();
-            pause();
-        }
-    }
-
     void bookingMenu() {
         if (!requireLogin()) {
             pause();
@@ -627,26 +563,42 @@ protected:
         }
     }
 
+    bool authScreen() {
+        while (!isLoggedIn()) {
+            int choice = chooseOption("Login / Register",
+                {{"Login", "Sign in with your username"},
+                 {"Register", "Create a new account"}}, "Exit",
+                "Demo accounts: admin/admin123  vip1/vip123  user1/pass123");
+            if (choice == 0) return false;
+            if (choice == 1) loginFlow();
+            else registerFlow();
+            pause();
+        }
+        return true;
+    }
+
     void handleMainChoice(int choice) {
         switch (choice) {
-            case 1: accountMenu(); break;
-            case 2: browseMenu(); break;
-            case 3: bookingMenu(); break;
-            case 4: adminMenu(); break;
+            case 1: listEvents(); pause(); break;
+            case 2: searchEventsFlow(); pause(); break;
+            case 3: sortEventsFlow(); pause(); break;
+            case 4: bookingMenu(); break;
+            case 5: adminMenu(); break;
+            case 6: logoutFlow(); pause(); break;
             default: break;
         }
     }
 
     void mainMenuLoop() {
         while (true) {
-            std::string needLogin = isLoggedIn() ? "" : "login";
-            std::string needAdmin = isAdmin() ? "" : "admin";
-            std::string hint = isLoggedIn() ? "" : "Demo accounts: admin/admin123  vip1/vip123  user1/pass123";
+            if (!authScreen()) return;
             int choice = chooseOption("Main",
-                {{"Account", "Login, register, logout", ""},
-                 {"Browse events", "Search by name, sort by price", ""},
-                 {"My bookings", "Book, tickets, waitlists", needLogin},
-                 {"Admin panel", "Events, sales reports", needAdmin}}, "Exit", hint);
+                {{"List all events", "Every event and its free seats", ""},
+                 {"Search by name", "Find events by name", ""},
+                 {"Sort by price", "Cheapest first with merge sort", ""},
+                 {"My bookings", "Book, tickets, waitlists", ""},
+                 {"Admin panel", "Events, sales reports", isAdmin() ? "" : "admin"},
+                 {"Logout", "Sign out and return to login", ""}}, "Exit");
             if (choice == 0) return;
             handleMainChoice(choice);
         }

@@ -237,6 +237,9 @@ protected:
         e->date = date;
         e->price = price;
         e->totalSeats = seatCount;
+        e->ticketsSold = 0;
+        e->revenue = 0.0;
+        e->isCancelled = false;
         e->seats = new SeatBST(seatCount);
         e->waitlist = new WaitlistQueue();
         e->vipQueue = new VIPQueue();
