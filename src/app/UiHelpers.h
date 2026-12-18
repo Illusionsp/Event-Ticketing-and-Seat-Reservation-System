@@ -4,10 +4,8 @@
 #include <iostream>
 #include <iomanip>
 #include <sstream>
-#include <fstream>
 #include <string>
 #include <vector>
-#include <queue>
 #include <limits>
 #include <chrono>
 #include <ctime>
@@ -37,12 +35,6 @@ struct OrderRecord {
     std::string bookingId;
 };
 
-struct CheckInRecord {
-    std::string ticketCode;
-    std::string time;
-    std::string staffUser;
-};
-
 
 class UiHelpers {
 protected:
@@ -51,15 +43,9 @@ protected:
     UndoStack undoStack;
     std::vector<Event*> ownedEvents;
     std::vector<OrderRecord> orders;
-    std::vector<CheckInRecord> checkIns;
     std::string currentUser;
 
-    static constexpr const char* USERS_FILE = "eventpro_users.txt";
-    static constexpr const char* EVENTS_FILE = "eventpro_events.txt";
-    static constexpr const char* ORDERS_FILE = "eventpro_orders.txt";
-    static constexpr const char* CHECKINS_FILE = "eventpro_checkins.txt";
     static const int MAX_SEATS = 200;
-    bool loadedAtStart = false;
 
     static std::string colorize(const std::string& text, const std::string& code) {
         return "\033[" + code + "m" + text + "\033[0m";
@@ -166,14 +152,6 @@ protected:
     }
 
     static bool parseInt(const std::string& text, int& value) {
-        std::stringstream parser(text);
-        parser >> value;
-        if (parser.fail()) return false;
-        parser >> std::ws;
-        return parser.eof();
-    }
-
-    static bool parseDouble(const std::string& text, double& value) {
         std::stringstream parser(text);
         parser >> value;
         if (parser.fail()) return false;
@@ -372,60 +350,6 @@ protected:
                                                  std::to_string(seatNumber)).substr(0, 4);
         return "EP-" + std::to_string(event->id) + "-" + std::to_string(seatNumber) + "-" + code;
     }
-
-    bool findTicket(const std::string& code, Event*& foundEvent, int& foundSeat, std::string& foundUser) const {
-        if (code.rfind("EP-", 0) != 0) return false;
-        std::vector<std::string> parts;
-        std::stringstream parser(code.substr(3));
-        std::string part;
-        while (std::getline(parser, part, '-')) parts.push_back(part);
-        if (parts.size() != 3) return false;
-        int eventId = 0;
-        int seatNumber = 0;
-        if (!parseInt(parts[0], eventId) || !parseInt(parts[1], seatNumber)) return false;
-        Event* event = eventTable.find(eventId);
-        if (event == nullptr || event->isCancelled) return false;
-        std::string owner = event->seats->getOwner(seatNumber);
-        if (owner.empty()) return false;
-        if (ticketRef(event, seatNumber, owner) != code) return false;
-        foundEvent = event;
-        foundSeat = seatNumber;
-        foundUser = owner;
-        return true;
-    }
-
-
-    bool isTicketCheckedIn(const std::string& code, CheckInRecord* record = nullptr) const {
-        for (const CheckInRecord& item : checkIns) {
-            if (item.ticketCode == code) {
-                if (record != nullptr) *record = item;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    void addCheckIn(const std::string& code) {
-        checkIns.push_back(CheckInRecord{code, nowTime(), currentUser});
-    }
-
-    void removeCheckIn(const std::string& code) {
-        for (size_t index = 0; index < checkIns.size(); index++) {
-            if (checkIns[index].ticketCode == code) {
-                checkIns.erase(checkIns.begin() + static_cast<std::ptrdiff_t>(index));
-                return;
-            }
-        }
-    }
-
-    void clearCheckIns() {
-        checkIns.clear();
-    }
-
-
-
-
-
 
 };
 

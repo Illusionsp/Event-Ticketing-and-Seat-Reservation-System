@@ -186,34 +186,6 @@ public:
         return seat->bookedBy;
     }
 
-    bool bookMultiple(std::vector<int> seatNumbers, std::string username) {
-        if (seatNumbers.empty()) return false;
-
-        // copy and sort (simple sort)
-        std::vector<int> sortedSeats = seatNumbers;
-        for (int i = 0; i < (int)sortedSeats.size(); i++) {
-            for (int j = i + 1; j < (int)sortedSeats.size(); j++) {
-                if (sortedSeats[j] < sortedSeats[i]) {
-                    int temp = sortedSeats[i];
-                    sortedSeats[i] = sortedSeats[j];
-                    sortedSeats[j] = temp;
-                }
-            }
-        }
-
-        // check duplicates and availability
-        for (int i = 0; i < (int)sortedSeats.size(); i++) {
-            if (i > 0 && sortedSeats[i] == sortedSeats[i - 1]) return false;
-            if (!isAvailable(sortedSeats[i])) return false;
-        }
-
-        // book all
-        for (int i = 0; i < (int)sortedSeats.size(); i++) {
-            bookSeat(sortedSeats[i], username);
-        }
-        return true;
-    }
-
     int findFirstAvailable() const {
         std::vector<SeatNode*> nodes = getAllNodes();
         for (int i = 0; i < (int)nodes.size(); i++) {

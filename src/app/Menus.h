@@ -1,9 +1,9 @@
 #ifndef MENUS_H
 #define MENUS_H
 
-#include "Persistence.h"
+#include "UiHelpers.h"
 
-class Menus : public Persistence {
+class Menus : public UiHelpers {
 protected:
     struct MenuItem {
         std::string label;
@@ -140,7 +140,6 @@ protected:
             }
             std::cout << green("  Added to the VIP priority queue (priority " + std::to_string(user->ticketsBought) +
                                "). VIPs are served before the regular waitlist.\n");
-            autoSave();
             return;
         }
         if (!event->waitlist->enqueue(currentUser)) {
@@ -149,7 +148,6 @@ protected:
         }
         std::cout << green("  Added to the waitlist at position " +
                            std::to_string(event->waitlist->positionOf(currentUser)) + ".\n");
-        autoSave();
     }
 
     void loginFlow() {
@@ -186,7 +184,6 @@ protected:
         userManager.registerUser(username, password, wantsVip);
         currentUser = username;
         std::cout << green("  Account created. You are now logged in as '" + username + "'.\n");
-        autoSave();
     }
 
     void listEvents() const {
@@ -198,41 +195,11 @@ protected:
     }
 
     void searchEventsFlow() {
-        std::string keyword = getLine("  Keyword (name/venue/category, blank = any): ");
-        std::string category = getLine("  Category (blank = any): ");
-        std::string fromDate = getLine("  From date YYYY-MM-DD (blank = any): ");
-        std::string toDate = getLine("  To date   YYYY-MM-DD (blank = any): ");
-        std::string minText = getLine("  Min price ETB (blank = any): ");
-        std::string maxText = getLine("  Max price ETB (blank = any): ");
-        double minPrice = -1.0;
-        double maxPrice = -1.0;
-        if (!minText.empty()) parseDouble(minText, minPrice);
-        if (!maxText.empty()) parseDouble(maxText, maxPrice);
-        bool availableOnly = getYesNo("  Only events with free seats? (y/n): ");
-        std::cout << "  Sort results: 0 = none, 1 = price, 2 = date, 3 = name\n";
-        int sortChoice = getInt("  Sort by (0-3): ", 0, 3);
-
+        std::string name = getLine("  Event name (blank = any): ");
         std::vector<Event*> matches;
         for (Event* event : eventTable.getAllEvents()) {
-            bool ok = true;
-            if (!keyword.empty()) {
-                ok = containsIgnoreCase(event->name, keyword) ||
-                     containsIgnoreCase(event->venue, keyword) ||
-                     containsIgnoreCase(event->category, keyword);
-            }
-            if (ok && !category.empty() && !containsIgnoreCase(event->category, category)) ok = false;
-            if (ok && !fromDate.empty() && event->date < fromDate) ok = false;
-            if (ok && !toDate.empty() && event->date > toDate) ok = false;
-            if (ok && minPrice >= 0 && event->price < minPrice) ok = false;
-            if (ok && maxPrice >= 0 && event->price > maxPrice) ok = false;
-            if (ok && availableOnly && event->seats->countAvailable() == 0) ok = false;
-            if (ok) matches.push_back(event);
+            if (containsIgnoreCase(event->name, name)) matches.push_back(event);
         }
-        if (sortChoice > 0) {
-            const EventSortKey keys[3] = {EventSortKey::Price, EventSortKey::Date, EventSortKey::Name};
-            Sorting::mergeSortEvents(matches, keys[sortChoice - 1]);
-        }
-
         std::cout << cyan("  " + std::to_string(matches.size()) + " event(s) matched.\n");
         printEventTable(matches);
     }
@@ -253,28 +220,6 @@ protected:
             return;
         }
         completePurchase(event, std::vector<int>{seatNumber});
-    }
-
-    void multiBookFlow() {
-        if (!requireLogin()) return;
-        Event* event = selectEvent(false);
-        if (event == nullptr) return;
-        int freeSeats = event->seats->countAvailable();
-        if (freeSeats == 0) {
-            offerWaitlist(event);
-            return;
-        }
-        printAvailableSeats(event);
-        int seatCount = getInt("  How many seats? (1-" + std::to_string(freeSeats) + "): ", 1, freeSeats);
-        std::vector<int> requestedSeats;
-        for (int index = 1; index <= seatCount; index++) {
-            requestedSeats.push_back(getInt("  Seat #" + std::to_string(index) + ": ", 1, event->totalSeats));
-        }
-        if (!event->seats->bookMultiple(requestedSeats, currentUser)) {
-            std::cout << red("  Booking failed: a seat is taken or repeated. NO seats were booked (all-or-nothing).\n");
-            return;
-        }
-        completePurchase(event, requestedSeats);
     }
 
     void printETicket(const Event* event, int seatNumber) const {
@@ -327,7 +272,6 @@ protected:
             addOrder("PURCHASE", event, seatNumber, currentUser, seatPrice(event, seatNumber));
             printETicket(event, seatNumber);
         }
-        autoSave();
     }
 
     void cancelFlow() {
@@ -347,16 +291,13 @@ protected:
             return;
         }
         double refund = seatPrice(event, seatNumber);
-        std::string ticketCode = ticketRef(event, seatNumber, currentUser);
         event->seats->releaseSeat(seatNumber);
         recordRefund(event, currentUser, 1, refund);
-        removeCheckIn(ticketCode);
         addOrder("CANCEL", event, seatNumber, currentUser, -refund);
         undoStack.push(CancelRecord{event->id, seatNumber, currentUser, refund});
         std::cout << green("  Cancelled seat " + std::to_string(seatNumber) + ". Refund: " +
                            formatMoney(refund) + " to your original payment method.\n");
         promoteNextWaiting(event, seatNumber);
-        autoSave();
     }
 
     void printUndoHistory() const {
@@ -398,7 +339,6 @@ protected:
         double amount = seatPrice(event, lastCancel.seatNumber);
         recordSale(event, lastCancel.username, 1, amount);
         addOrder("PURCHASE", event, lastCancel.seatNumber, lastCancel.username, amount);
-        autoSave();
         std::cout << green("  Undo successful: seat " + std::to_string(lastCancel.seatNumber) + " of " +
                            event->name + " is back with '" + lastCancel.username + "'.\n");
     }
@@ -452,38 +392,8 @@ protected:
             return;
         }
         std::cout << green("  Event '" + name + "' created with ID " + std::to_string(newId) + ".\n");
-        autoSave();
     }
 
-
-    void checkInFlow() {
-        if (!requireAdmin()) return;
-        std::string code = toUpper(getText("  Ticket code (EP-...): "));
-        Event* event = nullptr;
-        int seatNumber = 0;
-        std::string holder;
-        if (!findTicket(code, event, seatNumber, holder)) {
-            std::cout << red("  Invalid ticket code, or the ticket is no longer active.\n");
-            return;
-        }
-
-        std::cout << cyan("\n  Ticket verified:\n");
-        std::cout << "    Code   : " << code << "\n";
-        std::cout << "    Event  : " << event->name << " (" << event->date << ", " << event->venue << ")\n";
-        std::cout << "    Seat   : " << seatNumber << " (" << tierName(event, seatNumber) << ")\n";
-        std::cout << "    Holder : " << holder << "\n";
-        std::cout << "    Price  : " << formatMoney(seatPrice(event, seatNumber)) << "\n";
-
-        CheckInRecord previous;
-        if (isTicketCheckedIn(code, &previous)) {
-            std::cout << yellow("  Already checked in at " + previous.time + " by '" + previous.staffUser + "'.\n");
-            return;
-        }
-        if (!getYesNo("  Mark this ticket as used / checked in? (y/n): ")) return;
-        addCheckIn(code);
-        autoSave();
-        std::cout << green("  Checked in successfully. Ticket marked as USED.\n");
-    }
 
     double refundAllSeats(Event* event) {
         double refundTotal = 0.0;
@@ -491,7 +401,6 @@ protected:
         for (const std::pair<int, std::string>& seatAndOwner : bookedSeats) {
             double seatRefund = seatPrice(event, seatAndOwner.first);
             recordRefund(event, seatAndOwner.second, 1, seatRefund);
-            removeCheckIn(ticketRef(event, seatAndOwner.first, seatAndOwner.second));
             addOrder("CANCEL", event, seatAndOwner.first, seatAndOwner.second, -seatRefund);
             refundTotal += seatRefund;
         }
@@ -516,7 +425,6 @@ protected:
         std::cout << green("  Event cancelled. Refunded " + std::to_string(bookedCount) + " seat(s) = " +
                            formatMoney(refundTotal) + ", cleared " + std::to_string(waitingCount) +
                            " waiting, removed " + std::to_string(undoRemoved) + " undo record(s).\n");
-        autoSave();
     }
 
 
@@ -548,7 +456,6 @@ protected:
         double sales = 0.0;
         double refunds = 0.0;
         double net = 0.0;
-        int checkedIn = 0;
         std::cout << bold("\n  SALES / ORDER REPORT") << "\n";
         printLine();
         std::cout << "  " << bold(padRight("Time", 17) + padRight("Booking ID", 22) + padRight("User", 12) +
@@ -567,50 +474,18 @@ protected:
             net += record->amount;
             if (record->amount >= 0) sales += record->amount;
             else refunds += -record->amount;
-            if (isTicketCheckedIn(record->ticketCode)) checkedIn++;
         }
         printLine();
         std::cout << bold("  " + std::to_string(selected.size()) + " order(s), sales " + formatMoney(sales) +
-                          ", refunds " + formatMoney(refunds) + ", net " + formatMoney(net) +
-                          ", checked-in " + std::to_string(checkedIn)) << "\n";
+                          ", refunds " + formatMoney(refunds) + ", net " + formatMoney(net) + ")") << "\n";
 
-    }
-
-    void showTopSelling() const {
-        if (!requireAdmin()) return;
-        std::priority_queue<std::pair<int, int>> maxHeap;
-        for (const Event* event : eventTable.getAllEvents()) {
-            if (!event->isCancelled) maxHeap.push(std::make_pair(event->ticketsSold, -event->id));
-        }
-        if (maxHeap.empty()) {
-            std::cout << yellow("  No active events.\n");
-            return;
-        }
-        std::cout << bold("  Top-selling events (max-heap, top 5):\n");
-        for (int rank = 1; rank <= 5 && !maxHeap.empty(); rank++) {
-            const Event* event = eventTable.find(-maxHeap.top().second);
-            maxHeap.pop();
-            std::cout << "  #" << rank << "  " << padRight(event->name, 20) << std::setw(4)
-                      << event->ticketsSold << " sold  " << green(std::string(event->ticketsSold, '#')) << "\n";
-        }
     }
 
     void sortEventsFlow() {
-        std::cout << "   1. Price (cheapest first)\n   2. Date (soonest first)\n"
-                  << "   3. Name (A to Z)\n   4. Tickets sold (best sellers first)\n";
-        int choice = getInt("  Sort by (0 = back): ", 0, 4);
-        if (choice == 0) return;
-        const EventSortKey keys[4] = {EventSortKey::Price, EventSortKey::Date,
-                                      EventSortKey::Name, EventSortKey::TicketsSold};
         std::vector<Event*> events = eventTable.getAllEvents();
-        Sorting::mergeSortEvents(events, keys[choice - 1]);
-        std::cout << cyan("  Sorted with merge sort (stable: ties keep their ID order).\n");
+        Sorting::mergeSortEvents(events, EventSortKey::Price);
+        std::cout << cyan("  Sorted by price (cheapest first) with merge sort.\n");
         printEventTable(events);
-        if (keys[choice - 1] == EventSortKey::TicketsSold) {
-            for (const Event* event : events) {
-                std::cout << "  " << padRight(event->name, 20) << event->ticketsSold << " sold\n";
-            }
-        }
     }
 
     void printWaitingStatus(const Event* event) const {
@@ -638,9 +513,8 @@ protected:
                           << padRight(formatMoney(subtotal), 16) << "seats " << joinNumbers(mySeats) << "\n";
                 for (int seatNumber : mySeats) {
                     std::string code = ticketRef(event, seatNumber, currentUser);
-                    std::string used = isTicketCheckedIn(code) ? yellow(" [USED]") : "";
                     std::cout << "      seat " << std::setw(3) << seatNumber << "  " << padRight(tierName(event, seatNumber), 10)
-                              << "code " << code << used << "\n";
+                              << "code " << code << "\n";
                 }
                 totalPaid += subtotal;
                 ticketCount += static_cast<int>(mySeats.size());
@@ -672,39 +546,6 @@ protected:
         chosen->waitlist->removeUser(currentUser);
         chosen->vipQueue->removeUser(currentUser);
         std::cout << green("  You left the waitlist for " + chosen->name + ".\n");
-        autoSave();
-    }
-
-    void orderHistoryFlow() {
-        if (!requireLogin()) return;
-        std::vector<OrderRecord> mine;
-        for (const OrderRecord& record : orders) {
-            if (record.user == currentUser) mine.push_back(record);
-        }
-        if (mine.empty()) {
-            std::cout << yellow("  No order history yet.\n");
-            return;
-        }
-        std::cout << bold("  Order / booking history for " + currentUser) << "\n";
-        printLine();
-        std::cout << "  " << bold(padRight("Time", 18) + padRight("Booking ID", 22) +
-                                  padRight("Action", 16) + padRight("Event", 20) +
-                                  padRight("Seat", 8) + padRight("Amount", 14) + "Ticket") << "\n";
-        printLine();
-        double net = 0.0;
-        for (size_t i = mine.size(); i > 0; --i) {
-            const OrderRecord& record = mine[i - 1];
-            std::cout << "  " << padRight(record.time, 18)
-                      << padRight(record.bookingId, 22)
-                      << padRight(record.action, 16)
-                      << padRight(record.eventName, 20)
-                      << padRight(std::to_string(record.seatNumber) + "(" + record.tier + ")", 8)
-                      << padRight(formatMoney(record.amount), 14)
-                      << record.ticketCode << "\n";
-            net += record.amount;
-        }
-        printLine();
-        std::cout << bold("  " + std::to_string(mine.size()) + " record(s), net paid " + formatMoney(net)) << "\n";
     }
 
     void logoutFlow() {
@@ -716,40 +557,15 @@ protected:
         currentUser = "";
     }
 
-    void changePasswordFlow() {
-        if (!requireLogin()) return;
-        User* user = userManager.findUser(currentUser);
-        if (user == nullptr) return;
-        std::string current = getText("  Current password: ");
-        if (userManager.login(currentUser, current) == nullptr) {
-            std::cout << red("  Current password is incorrect.\n");
-            return;
-        }
-        std::string newPassword = getText("  New password (4-30 characters, no spaces): ");
-        if (!UserManager::isValidPassword(newPassword)) {
-            std::cout << red("  Invalid password. Use 4-30 characters with no spaces or '|'.\n");
-            return;
-        }
-        std::string confirm = getText("  Confirm new password: ");
-        if (newPassword != confirm) {
-            std::cout << red("  The passwords do not match.\n");
-            return;
-        }
-        user->password = UserManager::passwordHashFor(currentUser, newPassword);
-        autoSave();
-        std::cout << green("  Password changed. Use it the next time you log in.\n");
-    }
-
     void accountMenu() {
         while (true) {
             int choice = chooseOption("Main > Account",
-                {{"Login", "Sign in with your username"}, {"Register", "Create a new account"},
-                 {"Change password", "Update your password"},
+                {{"Login", "Sign in with your username"},
+                 {"Register", "Create a new account"},
                  {"Logout", "Sign out of this account"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) loginFlow();
             else if (choice == 2) registerFlow();
-            else if (choice == 3) changePasswordFlow();
             else logoutFlow();
             pause();
         }
@@ -759,8 +575,8 @@ protected:
         while (true) {
             int choice = chooseOption("Main > Browse Events",
                 {{"List all events", "Every event and its free seats"},
-                 {"Search / filter", "Name, category, date, price, free seats, sort"},
-                 {"Sort events", "Merge sort by price, date, name"},
+                 {"Search by name", "Find events by name"},
+                 {"Sort by price", "Cheapest first with merge sort"},
                  {"Seat grid", "Free, taken and your seats"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) listEvents();
@@ -779,19 +595,15 @@ protected:
         while (isLoggedIn()) {
             int choice = chooseOption("Main > My Bookings",
                 {{"Book a seat", "Pick a seat, pay, get a ticket"},
-                 {"Book multiple", "Several seats, all or nothing"},
                  {"Cancel a ticket", "Get a refund for a seat"},
                  {"Undo last cancel", "Take back your last cancel"},
-                 {"My tickets", "Your seats, codes, total paid, save to file"},
-                 {"Order history", "Receipts: purchases/cancels/refunds"},
+                 {"My tickets", "Your seats and ticket codes"},
                  {"My waitlists", "See or leave a waiting line"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) bookFlow();
-            else if (choice == 2) multiBookFlow();
-            else if (choice == 3) cancelFlow();
-            else if (choice == 4) undoFlow();
-            else if (choice == 5) myTicketsFlow();
-            else if (choice == 6) orderHistoryFlow();
+            else if (choice == 2) cancelFlow();
+            else if (choice == 3) undoFlow();
+            else if (choice == 4) myTicketsFlow();
             else myWaitlistFlow();
             pause();
         }
@@ -806,15 +618,11 @@ protected:
             int choice = chooseOption("Main > Admin Panel",
                 {{"Add event", "Create a new event"},
                  {"Cancel event", "Cancel it and refund everyone"},
-                 {"Ticket check-in", "Verify a code and mark it used"},
-                 {"Sales/order report", "Filter and view orders"},
-                 {"Top-selling events", "Ranking by tickets sold"}}, "Back to main menu");
+                 {"Sales/order report", "View orders and totals"}}, "Back to main menu");
             if (choice == 0) return;
             if (choice == 1) adminAddEvent();
             else if (choice == 2) cancelEventFlow();
-            else if (choice == 3) checkInFlow();
-            else if (choice == 4) salesReportFlow();
-            else showTopSelling();
+            else salesReportFlow();
             pause();
         }
     }
@@ -836,9 +644,9 @@ protected:
             std::string hint = isLoggedIn() ? "" : "Demo accounts: admin/admin123  vip1/vip123  user1/pass123";
             int choice = chooseOption("Main",
                 {{"Account", "Login, register, logout", ""},
-                 {"Browse events", "Search, sort, see the seats", ""},
-                 {"My bookings", "Book, tickets, orders, alerts", needLogin},
-                 {"Admin panel", "Events, check-in, sales reports", needAdmin}}, "Exit", hint);
+                 {"Browse events", "Search by name, sort by price", ""},
+                 {"My bookings", "Book, tickets, waitlists", needLogin},
+                 {"Admin panel", "Events, sales reports", needAdmin}}, "Exit", hint);
             if (choice == 0) return;
             handleMainChoice(choice);
         }

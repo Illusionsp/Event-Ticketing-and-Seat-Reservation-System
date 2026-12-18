@@ -7,7 +7,6 @@ class EventManager : public Menus {
 public:
     EventManager() {
         initSampleData();
-        loadedAtStart = tryLoadFiles();
     }
 
     ~EventManager() {
@@ -19,9 +18,6 @@ public:
 
     void run() {
         try {
-            if (loadedAtStart) {
-                std::cout << cyan("\n  Saved data from your last session was loaded.\n");
-            }
             mainMenuLoop();
             std::cout << green("  Goodbye! Thank you for using EventPro.\n");
         } catch (const InputClosedException&) {

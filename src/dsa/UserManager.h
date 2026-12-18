@@ -62,10 +62,6 @@ public:
         return hashPassword(text, "EventPro");
     }
 
-    static std::string passwordHashFor(std::string username, std::string password) {
-        return hashPassword(username, password);
-    }
-
     static bool isValidUsername(std::string username) {
         return !username.empty() && username.find('|') == std::string::npos;
     }

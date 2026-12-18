@@ -3,7 +3,6 @@
 
 #include <string>
 #include <vector>
-#include <cctype>
 #include "SeatBST.h"
 #include "WaitlistQueue.h"
 #include "VIPQueue.h"
@@ -38,14 +37,6 @@ private:
     int hashFunction(int eventId) const {
         if (eventId < 0) eventId = -eventId;
         return eventId % TABLE_SIZE;
-    }
-
-    static std::string toLower(std::string text) {
-        std::string result = text;
-        for (int i = 0; i < (int)result.size(); i++) {
-            result[i] = (char)std::tolower((unsigned char)result[i]);
-        }
-        return result;
     }
 
 public:
@@ -141,58 +132,6 @@ public:
             }
         }
         return allEvents;
-    }
-
-    std::vector<Event*> findByCategory(std::string category) const {
-        std::vector<Event*> matches;
-        std::string wanted = toLower(category);
-        std::vector<Event*> allEvents = getAllEvents();
-        for (int i = 0; i < (int)allEvents.size(); i++) {
-            if (toLower(allEvents[i]->category) == wanted) {
-                matches.push_back(allEvents[i]);
-            }
-        }
-        return matches;
-    }
-
-    std::vector<std::string> getCategories() const {
-        std::vector<std::string> categories;
-        std::vector<Event*> allEvents = getAllEvents();
-        for (int i = 0; i < (int)allEvents.size(); i++) {
-            bool already = false;
-            for (int j = 0; j < (int)categories.size(); j++) {
-                if (toLower(categories[j]) == toLower(allEvents[i]->category)) already = true;
-            }
-            if (!already) categories.push_back(allEvents[i]->category);
-        }
-        return categories;
-    }
-
-    std::vector<Event*> findByDateRange(std::string fromDate, std::string toDate) const {
-        std::vector<Event*> allEvents = getAllEvents();
-
-        // sort by date then id (simple)
-        for (int i = 0; i < (int)allEvents.size(); i++) {
-            int minIndex = i;
-            for (int j = i + 1; j < (int)allEvents.size(); j++) {
-                bool smaller = false;
-                if (allEvents[j]->date < allEvents[minIndex]->date) smaller = true;
-                else if (allEvents[j]->date == allEvents[minIndex]->date && allEvents[j]->id < allEvents[minIndex]->id) smaller = true;
-                if (smaller) minIndex = j;
-            }
-            if (minIndex != i) {
-                Event* temp = allEvents[i];
-                allEvents[i] = allEvents[minIndex];
-                allEvents[minIndex] = temp;
-            }
-        }
-
-        std::vector<Event*> matches;
-        for (int i = 0; i < (int)allEvents.size(); i++) {
-            if (allEvents[i]->date > toDate) break;
-            if (allEvents[i]->date >= fromDate) matches.push_back(allEvents[i]);
-        }
-        return matches;
     }
 
     std::vector<int> getChainLengths() const {

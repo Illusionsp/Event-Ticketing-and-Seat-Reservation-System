@@ -4,7 +4,7 @@
 #include <vector>
 #include "EventHashTable.h"
 
-enum class EventSortKey { Price, Date, Name, TicketsSold };
+enum class EventSortKey { Price };
 
 class Sorting {
 public:
@@ -17,10 +17,7 @@ public:
 private:
     static bool eventComesBefore(const Event* first, const Event* second, EventSortKey key) {
         switch (key) {
-            case EventSortKey::Price:       return first->price < second->price;
-            case EventSortKey::Date:        return first->date < second->date;
-            case EventSortKey::Name:        return first->name < second->name;
-            case EventSortKey::TicketsSold: return first->ticketsSold > second->ticketsSold;
+            case EventSortKey::Price: return first->price < second->price;
         }
         return false;
     }
