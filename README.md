@@ -50,8 +50,8 @@ Locked options show what you need (`[login]`, `[admin]`).
   +----------------------------------------------------------------+
   | [1] Account             Login, register, change password       |
   | [2] Browse events       Search, sort, see the seats            |
-  | [3] My bookings         Book, tickets, orders, alerts  [login] |
-  | [4] Admin panel         Events, edit, check-in, sales  [admin] |
+  | [3] My bookings         Book, tickets, orders, waitlists [login] |
+  | [4] Admin panel         Events, check-in, sales         [admin] |
   +----------------------------------------------------------------+
   | [0] Exit                                                       |
   | Demo accounts: admin/admin123  vip1/vip123  user1/pass123      |
@@ -62,8 +62,8 @@ Locked options show what you need (`[login]`, `[admin]`).
 Main
  1. Account           -> Login | Register | Change password | Logout
  2. Browse events     -> List all | Search/filter | Sort events | Seat grid
- 3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | Notifications | My waitlists
- 4. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Revenue report | Top-selling | Edit event
+ 3. My bookings       -> Book a seat | Book multiple | Cancel | Undo | My tickets | Order history | My waitlists
+ 4. Admin panel       -> Add event | Cancel event | Ticket check-in | Sales/order report | Top-selling
  0. Exit
 ```
 
@@ -76,7 +76,7 @@ Main
 |---------|--------------|
 | Accounts | Register, log in/out and change password. Passwords are stored as a salted hash, never as plain text |
 | Seat price tiers | The first 20% of seats are **Front** seats at 1.5 x the base price (Rock Concert: seats 1-2 = 750 ETB, others 500 ETB) |
-| Seat hold and payment | A chosen seat is held while you pay with Telebirr, CBE Birr or Bank card (**simulated**, no real money). Cancel or take over 120 seconds and the seat is released |
+| Payment | Choose Telebirr, CBE Birr or Bank card at checkout (**simulated**, no real money) |
 | E-ticket | Every paid seat gets a ticket with a code such as `EP-1-1-BFE5` |
 | Ticket check-in | Admin verifies a ticket code, sees the event/seat/holder, and marks it `USED`; duplicate check-ins are blocked |
 | Book several seats | All-or-nothing: if one seat is taken, none are booked |
@@ -85,10 +85,8 @@ Main
 | Waitlists | Sold-out events have a first-come-first-served waitlist and a VIP priority queue; you can see your place and leave |
 | My tickets | Your seats in every event, tier, ticket codes, `USED` status, total paid, and save to `eventpro_tickets_<username>.txt` |
 | Order history | Purchases, refunds and waitlist assignments with booking IDs, ticket codes, timestamps and net paid |
-| Notifications | Unread alerts are shown on login; full inbox under My bookings |
 | Auto-save | Every change is saved automatically; the program resumes where you stopped |
-| Admin tools | Add/cancel events, check in tickets, filter/export sales orders, revenue report, top-selling ranking |
-| Admin edit event | Rename or reschedule an event; price and seat count can change only when no seats are booked and nobody is waiting |
+| Admin tools | Add/cancel events, check in tickets, filter/export sales orders, top-selling ranking |
 
 ### For learning (making the data structures visible)
 | Feature | What it shows |
@@ -109,8 +107,7 @@ Main
 | Undo last cancel | Stack (LIFO) | `UndoStack.h` | 6 | O(1) |
 | User accounts | Hash table, string key (djb2) | `UserManager.h` | 14 | O(1) average |
 | Ticket check-in lookup | Hash map (`std::unordered_map`) | `EventManager.h` | 14 | O(1) average |
-| Orders and notifications | Dynamic arrays (`std::vector`) | `EventManager.h` | 2, 6 | O(1) append, O(n) scan |
-| Admin edit event | Hash lookup + optional BST rebuild | `EventManager.h` | 8-9, 14 | O(1) find, O(n) rebuild |
+| Orders | Dynamic array (`std::vector`) | `EventManager.h` | 2, 6 | O(1) append, O(n) scan |
 | Sorting events | Merge sort | `Sorting.h` | 13 | O(n log n) |
 | Top-selling events | Max-heap (`std::priority_queue`) | `EventManager.h` | 12 | O(log n) per pop |
 | Everything together | Controller + menus + file I/O | `EventManager.h` | 3-14 | - |
@@ -128,7 +125,8 @@ Event Ticketing and Seat Reservation System/
 |-- build.bat                  build and run on Windows (MinGW)
 |-- src/                       source files
 |   |-- main.cpp               entry point
-|   |-- EventManager.h         menus, input, rules, file I/O
+|   |-- EventManager.h         menus and feature flows
+|   |-- EventManagerBase.h     shared data, helpers, and file I/O
 |   |-- EventHashTable.h       hash table of events (also defines the Event record)
 |   |-- SeatBST.h              binary search tree of seats
 |   |-- WaitlistQueue.h        FIFO queue
@@ -137,12 +135,12 @@ Event Ticketing and Seat Reservation System/
 |   |-- UserManager.h          hash table of users
 |   `-- Sorting.h              merge sort for events
 `-- tests/
-    `-- run_smoke_test.sh      build + 12 flow checks (Linux/macOS)
+    `-- run_smoke_test.sh      build + 10 flow checks (Linux/macOS)
 ```
 
 Data files are created in the folder you run the program from: `eventpro_users.txt`,
 `eventpro_events.txt`, `eventpro_orders.txt`, `eventpro_checkins.txt` and
-`eventpro_notifications.txt`. Tickets/reports can also be exported to text files.
+Tickets/reports can also be exported to text files.
 
 ---
 
