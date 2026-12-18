@@ -25,47 +25,59 @@ expect() {
     fi
 }
 
-echo "1/12 Search and filters"
-run search.out '2' '2' 'Rock' '' '' '' '' '' 'n' '0' '' '0' '0'
+expect_not() {
+    local file="$1"
+    local text="$2"
+    if grep -Fq -- "$text" "$file"; then
+        echo "FAIL: expected NOT to find: $text"
+        exit 1
+    fi
+}
+
+echo "1/7 Search by name"
+run search.out '1' 'user1' 'pass123' '2' 'Rock' '' '0'
 expect search.out '1 event(s) matched'
+expect search.out '#101 Rock Concert'
 
-echo "2/12 Login, book, e-ticket"
-run book.out '1' '1' 'user1' 'pass123' '' '0' '3' '1' '1' '1' '1' '' '5' '' '0' '0'
-expect book.out 'Payment of'
-expect book.out 'Ticket code'
-CODE="$(grep -oE 'EP-[0-9]+-[0-9]+-[0-9A-F]{4}' book.out | head -n 1 || true)"
-if [[ -z "$CODE" ]]; then
-    echo "FAIL: no ticket code found"
-    exit 1
-fi
+echo "2/7 Sort by price"
+run sort.out '1' 'user1' 'pass123' '3' '1' '' '0'
+expect sort.out 'Sorted.'
+expect sort.out '#102 Football Final'
+expect sort.out '#101 Rock Concert'
 
-echo "3/12 Admin ticket check-in"
-run checkin.out '1' '1' 'admin' 'admin123' '' '0' '4' '3' "$CODE" 'y' '' '0' '0'
-expect checkin.out 'Checked in successfully'
+echo "3/7 Buy ticket"
+run buy.out '1' 'user1' 'pass123' '5' '101' '1' 'y' '' '9' '' '0'
+expect buy.out 'Ticket #1000 booked'
+expect buy.out 'Ticket #1000 | Rock Concert'
 
-echo "4/12 Duplicate check-in blocked"
-run duplicate.out '1' '1' 'admin' 'admin123' '' '0' '4' '3' "$CODE" '' '0' '0'
-expect duplicate.out 'Already checked in'
+echo "4/7 Cancel and undo"
+run undo.out '1' 'user1' 'pass123' '5' '101' '1' 'y' '' '6' '1000' '' '7' '' '9' '' '0'
+expect undo.out 'cancelled. 50 ETB refunded.'
+expect undo.out 'Undone! Ticket #1000'
+expect undo.out 'Cancellations available to undo: 0'
 
-echo "5/12 Order history with booking IDs"
-run history.out '1' '1' 'user1' 'pass123' '' '0' '3' '6' '' '0' '0'
-expect history.out 'Order / booking history'
-expect history.out 'ORD-'
+echo "5/7 VIP priority waitlist promotion"
+run vip.out '1' 'admin' 'admin123' '10' '1' '200' 'Tiny' 'Hall' '1' '10' '' '0' '0' \
+    '1' 'user1' 'pass123' '5' '200' '1' 'y' '' '0' \
+    '1' 'vip1' 'vip123' '8' '200' '' '0' \
+    '1' 'user1' 'pass123' '6' '1000' '' '0' \
+    '1' 'vip1' 'vip123' '9' '' '0'
+expect vip.out 'Added to the VIP priority heap'
+expect vip.out 'VIP vip1 got the seat first'
+expect vip.out 'Ticket #1001 booked for vip1'
 
-echo "6/12 Admin sales/order report"
-run sales.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' '' '0' '0'
+echo "6/7 Sales/order report"
+run sales.out '1' 'user1' 'pass123' '5' '101' '1' 'y' '' '0' \
+    '1' 'admin' 'admin123' '10' '3' '' '0' '0'
 expect sales.out 'SALES / ORDER REPORT'
+expect sales.out 'BUY'
+expect sales.out 'Net:'
 
-echo "7/12 Change password"
-run password.out '1' '1' 'user1' 'pass123' '' '0' '1' '3' 'pass123' 'pass456' 'pass456' '' '0' '0'
-expect password.out 'Password changed'
+echo "7/7 Cancel event"
+run cancel.out '1' 'admin' 'admin123' '10' '2' '102' 'y' '' '0' '0' \
+    '1' 'user1' 'pass123' '1' '' '0'
+expect cancel.out 'Event cancelled. 0 ticket(s) refunded.'
+expect_not cancel.out '#102 Football Final'
+expect cancel.out '#101 Rock Concert'
 
-echo "8/12 Login with new password"
-run newlogin.out '1' '1' 'user1' 'pass456' '' '0' '0'
-expect newlogin.out 'Welcome, user1'
-
-echo "9/12 Sales report still works after password change"
-run sales2.out '1' '1' 'admin' 'admin123' '' '0' '4' '4' '0' '' '' '' '' '' '0' '0'
-expect sales2.out 'SALES / ORDER REPORT'
-
-echo "PASS: all 9 smoke checks succeeded"
+echo "PASS: all 7 smoke checks succeeded"
