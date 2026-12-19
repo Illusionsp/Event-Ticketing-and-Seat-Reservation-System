@@ -1,2 +1,4 @@
 EventPro
 EventPro.exe
+__pycache__/
+*.pyc

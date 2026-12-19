@@ -1,11 +1,16 @@
-# Builds EventPro. Usage:  make        (build)
-#                          make run    (build and start)
-#                          make clean  (delete the program)
+# EventPro - C++17 + X11 desktop GUI.
+# Usage: make        (build)
+#        make run    (build and start the GUI)
+#        make clean  (delete the program)
 CXX      = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra
+CXXFLAGS = -std=c++17 -O2 -Wall -Wextra -I.
+LDLIBS   = -lX11
+HEADERS  = ui/core.h $(wildcard algorithms/*.h)
 
-EventPro: src/main.cpp src/app/*.h src/dsa/*.h
-	$(CXX) $(CXXFLAGS) -o EventPro src/main.cpp
+EventPro: ui/gui.cpp $(HEADERS)
+	$(CXX) $(CXXFLAGS) -o EventPro ui/gui.cpp $(LDLIBS)
+
+all: EventPro
 
 run: EventPro
 	./EventPro

@@ -1,82 +1,67 @@
 # Event Ticketing & Seat Reservation System (EventPro)
 
-A small console ticketing app for a presentation. Standard C++17 only.
+A desktop ticketing app for a presentation, written in C++17 with the X11
+library ( no console UI).
 
 ```sh
-g++ -std=c++17 -Wall -Wextra -o EventPro src/main.cpp
-./EventPro
+make          # build
+make run      # build and start the GUI
+# or
+./build.sh
 ```
 
-Or use `./build.sh` / `make run` / `build.bat`.
+On Debian/Ubuntu the only build dependency is `g++` and `libx11-dev`.
 
 Demo accounts:
 
 | Username | Password | Role |
 |---|---|---|
 | `admin` | `admin123` | Admin |
-| `vip1` | `vip123` | VIP |
 | `user1` | `pass123` | Customer |
+| `user2` | `pass123` | Customer |
 
 Sample events: Rock Concert and Tech Summit. Every run starts fresh; there is no file saving.
 
-## Menus
+## Features
 
-The **Login / Register** screen is shown first:
+- **Login / Register / Logout** with Admin and Customer roles.
+- **Events**: table of all events with hash-chain stats, search by name,
+  merge sort by cheapest price.
+- **Booking**: choose an event and seat (0 = first free seat), front-seat pricing,
+  checkout with 3 simulated payment methods (Telebirr, CBE Birr, Bank card),
+  and an e-ticket with ticket code.
+- **Cancellation**: refund to the original payment method, plus automatic
+  waitlist promotion (FIFO) when a seat frees up.
+- **Waitlist**: join from a sold-out event, view your waitlists and leave one.
+- **Undo**: stack (LIFO) of cancellations, newest first, top 5 shown;
+  admin can undo another user's cancellation.
+- **My tickets**: your seats, tiers, prices, ticket codes and total paid.
+- **Admin panel**: add event with validation, cancel event with refunds for
+  every booked seat, filtered sales/order report with totals.
 
-```text
-1) Login
-2) Register
-0) Exit
-```
+## Project files
 
-After login, the main menu is:
-
-```text
-1) List all events
-2) Search by name
-3) Sort by price (cheapest first)
-4) My bookings
-5) Admin panel
-6) Logout
-0) Exit
-```
-
-My bookings: Book a seat, Cancel a ticket, Undo last cancel, My tickets, My waitlists.
-
-Admin panel: Add event, Cancel event, Sales/order report.
-
-Removed: seat grid, account submenu, file saving/loading, change password, multi-seat booking,
-order history, ticket check-in, top-selling events, category/date/price filters, and extra sort keys.
+| File | Contents |
+|---|---|
+| `algorithms/EventHashTable.h` | 1. Hash table with separate chaining for events (11 buckets) |
+| `algorithms/SeatTree.h` | 2. Binary search tree (BST) of seats |
+| `algorithms/WaitlistQueue.h` | 3. FIFO queue for waitlists |
+| `algorithms/UndoStack.h` | 4. LIFO stack for undo records |
+| `algorithms/MergeSort.h` | 5. Merge sort by price (cheapest first) |
+| `ui/core.h` | Other concepts: plain helpers, accounts, pricing, orders, shared state, waitlist promotion |
+| `ui/gui.cpp` | GUI concepts: X11 window, drawing, buttons, fields, screens and `main()` |
+| `Makefile` | `make` / `make run` / `make clean` |
+| `build.sh` | Compile and start in one step |
+| `README.md` | This file |
 
 ## DSA concepts
 
-| Concept | File |
+| Concept | Where |
 |---|---|
-| Hash table + chaining for events | `src/dsa/EventHashTable.h` |
-| BST for available seats | `src/dsa/SeatBST.h` |
-| FIFO waitlist | `src/dsa/WaitlistQueue.h` |
-| VIP priority queue / heap | `src/dsa/VIPQueue.h` |
-| Undo stack | `src/dsa/UndoStack.h` |
-| User hash table | `src/dsa/UserManager.h` |
-| Merge sort by cheapest price | `src/dsa/Sorting.h` |
-
-## Files
-
-```text
-src/
-|-- main.cpp
-|-- app/
-|   |-- EventManager.h
-|   |-- Menus.h
-|   `-- UiHelpers.h
-`-- dsa/
-    |-- EventHashTable.h
-    |-- SeatBST.h
-    |-- WaitlistQueue.h
-    |-- VIPQueue.h
-    |-- UndoStack.h
-    |-- UserManager.h
-    `-- Sorting.h
-```
-
-Automated check: `bash tests/run_smoke_test.sh`.
+| Hash table + chaining for events | `EventTable` in `algorithms/EventHashTable.h` |
+| BST for seats | `SeatTree` / `SeatNode` in `algorithms/SeatTree.h` |
+| FIFO waitlist | `WaitlistQueue` (used as `Event::waitlist`) in `algorithms/WaitlistQueue.h` |
+| Undo stack | `UndoStack` (used as `undoStack`) in `algorithms/UndoStack.h` |
+| Merge sort by cheapest price | `mergeSortByPrice` in `algorithms/MergeSort.h` |
+| Accounts | `map<string, UserAccount> users` in `ui/core.h` |
+| Waitlist auto-promotion | `promoteNextWaiting` in `ui/core.h` |
