@@ -167,15 +167,34 @@ void addOrder(const string& action, const Event* event, int seat,
 }
 
 // =============== Waitlist promotion ===============
+
+// =============== Improved Waitlist promotion ===============
 string promoteNextWaiting(Event* event, int seat) {
+    if (event == nullptr) return "";
+    if (!event->seats.getOwner(seat).empty()) {
+        return "";
+    }
     if (event->waitlist.isEmpty()) return "";
-    string nextUser = event->waitlist.dequeue();
-    event->seats.bookSeat(seat, nextUser);
+    string nextUser = event->waitlist.front();
+    if (users.find(nextUser) == users.end()) {
+        return "";
+    }
+
+    bool booked = event->seats.bookSeat(seat, nextUser);
+    if (!booked) {
+        return "";
+    }
+    event->waitlist.dequeue();
+
     double price = seatPrice(event, seat);
+
     addOrder("WAITLIST_ASSIGN", event, seat, nextUser, price);
-    return "Seat " + to_string(seat) + " was automatically given to '" + nextUser +
+
+    return "Seat " + to_string(seat) +
+           " was successfully assigned to '" + nextUser +
            "' from the waitlist (" + formatMoney(price) +
            " charged to their saved payment method).";
 }
+
 
 #endif
