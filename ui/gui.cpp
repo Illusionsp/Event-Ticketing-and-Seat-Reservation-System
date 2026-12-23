@@ -1257,32 +1257,44 @@ void handleAction(Action action, const string& data) {
         }
         case ACT_UNDO_MENU: gotoScreen(SCR_UNDO_MENU); break;
         case ACT_DO_UNDO: {
-            if (undoStack.empty()) {
-                showMessage("Undo", "Nothing to undo.");
-                break;
-            }
-            CancelRecord last = undoStack.top();
-            if (last.username != currentUser && !isAdmin()) {
-                showMessage("Undo", "The most recent cancellation belongs to another user (stack = LIFO).");
-                break;
-            }
-            undoStack.pop();
-            Event* event = events.findEvent(last.eventId);
-            if (event == nullptr || event->isCancelled) {
-                showMessage("Undo", "Cannot undo: that event no longer exists.");
-                break;
-            }
-            if (!event->seats.bookSeat(last.seat, last.username)) {
-                showMessage("Undo", "Cannot undo: seat " + to_string(last.seat) +
-                            " was already given to someone from the waitlist.");
-                break;
-            }
-            double amount = seatPrice(event, last.seat);
-            addOrder("PURCHASE", event, last.seat, last.username, amount);
-            showMessage("Undo", "Undo successful: seat " + to_string(last.seat) + " of " +
-                        event->name + " is back with '" + last.username + "'.");
-            break;
-        }
+            
+case ACT_DO_UNDO: {
+    if (undoStack.empty()) {
+        showMessage("Undo", "Nothing to undo.");
+        break;
+    }
+
+    CancelRecord last = undoStack.top();
+
+    if (last.username != currentUser && !isAdmin()) {
+        showMessage("Undo", "The most recent cancellation belongs to another user (stack = LIFO).");
+        break;
+    }
+
+    Event* event = events.findEvent(last.eventId);
+
+    if (event == nullptr || event->isCancelled) {
+        showMessage("Undo", "Cannot undo: that event no longer exists.");
+        break;
+    }
+
+    if (!event->seats.bookSeat(last.seat, last.username)) {
+        showMessage("Undo", "Cannot undo: seat " + to_string(last.seat) +
+                    " was already given to someone from the waitlist.");
+        break;
+    }
+
+    // Remove the record only after the undo succeeds.
+    undoStack.pop();
+
+    double amount = seatPrice(event, last.seat);
+    addOrder("PURCHASE", event, last.seat, last.username, amount);
+
+    showMessage("Undo", "Undo successful: seat " + to_string(last.seat) +
+                " of " + event->name + " is back with '" + last.username + "'.");
+    break;
+}
+
         case ACT_MY_TICKETS: gotoScreen(SCR_MY_TICKETS); break;
         case ACT_WAITLISTS: gotoScreen(SCR_WAITLISTS); break;
         case ACT_LEAVE_WAITLIST: {
